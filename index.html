@@ -123,6 +123,7 @@ tr.click:hover td:first-child{background:var(--soft)}
 .overlay:has(.panel.big){justify-content:center;align-items:center}.panel.big{width:min(1500px,96vw);height:94vh;border-radius:14px;padding:24px 28px 32px}
 @media(max-width:700px){.panel.big{width:100%;height:100%;border-radius:0;padding:20px 16px 40px}}
 .panel fieldset{border:1px solid var(--line);border-radius:10px;margin:0;padding:12px 14px;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));min-width:0}
+.stabs{display:flex;gap:6px;flex-wrap:wrap}.stabs .btn[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
 .panel legend{font-family:var(--font-head);font-weight:600;padding:0 6px}
 .fld{display:flex;flex-direction:column;gap:4px;min-width:0}
 .fld.wide{grid-column:1/-1}
@@ -179,7 +180,7 @@ td input.inl[type=text]{min-width:96px}
 select.inl{min-width:80px}
 select.inl[data-key=statut]{min-width:92px}
 select.inl[data-key=consultant]{min-width:100px}
-select.inl[data-key=exercice]{min-width:62px}
+select.inl[data-key=exercice]{min-width:96px}
 table.mtab:not(.regt) th,table.mtab:not(.regt) td{text-align:center}
 table.mtab:not(.regt) th:nth-child(7),table.mtab:not(.regt) th:nth-child(8),table.mtab:not(.regt) td:nth-child(7),table.mtab:not(.regt) td:nth-child(8){text-align:right}
 table.mtab:not(.regt) input.inl,table.mtab:not(.regt) select.inl{text-align:center;text-align-last:center}
@@ -397,7 +398,7 @@ table.mtab:not(.regt) thead th{position:sticky;top:0;z-index:5;background:var(--
 nav.tabs a svg{color:var(--ti,currentColor)}
 nav.tabs a[aria-current="page"]{background:color-mix(in srgb,var(--ti,var(--a1)) 20%,var(--bg,#0d0d0d));color:var(--ink);border-bottom-color:var(--ti,var(--accent))}
 @media(min-width:701px){nav.tabs a[aria-current="page"]{box-shadow:inset 3px 0 0 var(--ti,var(--accent));color:var(--ink)}nav.tabs a:hover{background:color-mix(in srgb,var(--ti,var(--a1)) 12%,transparent)}}
-</style>
+.mprj{margin-top:10px}.mprj>b{display:block;font-size:12px;margin-bottom:6px}.fiches summary .pill{margin-left:auto}</style>
 
 <div class="wrap" id="app"></div>
 <div id="modal"></div>
@@ -458,9 +459,29 @@ var IPOPT=["Option levée","Option non levée"];
 function crCat(m){var c=(m.credits||[]);if(!c.length)return"Non renseigné";if(c.indexOf("Aucun")>=0)return"Aucun";return c.length>1?"CIR + CII":c[0];}
 var CRCATS=["CIR","CII","CIR + CII","Aucun","Non renseigné"],CRCOL={"CIR":"var(--a4)","CII":"var(--a2)","CIR + CII":"var(--a1)","Aucun":"#6b7280","Non renseigné":"#3a3a3a"};
 var VSTAT=["Non évalué","En contrôle","Validé","Rejeté"];
+var TYPES_ACTIF=["Logiciel protégé par droit d'auteur","Brevet / Certificat d'utilité","Invention brevetable (PME)","Certificat d'obtention végétale (COV)","Famille de biens / services (Regroupement)","Procédé de fabrication industriel"];
+var NATURES=["Concession de licence","Sous-concession","Cession d'actif","Logiciel intégré / SaaS (Revenu inclus)"];
+var DOSSIERS=["1. Cadrage & Collecte","2. Analyse technique & Éligibilité","3. Calcul Nexus & Chiffrage","4. Documentation justificative (Art. L.13 B)","5. Déclaré (2467-SD déposée)","6. Archivé / Clos"];
+var REGIMES=["Société isolée (IS)","Intégration fiscale - Filiale","Intégration fiscale - Tête de groupe","Société de personnes (IR / Quote-part)"];
+var AFIN=["revTot","revElig","depTot","depNum","depDen"];
+function nOr(v){v=String(v==null?"":v).trim();return v===""?"":num(v);}
+function assetCalc(a){var c=cfg(),rt=num(a.revTot),re=num(a.revElig),dn=num(a.depNum),dd=num(a.depDen),has=[a.revElig,a.depNum,a.depDen].some(function(v){return String(v==null?"":v).trim()!=="";});
+  var nxb=dd>0?dn*(1+c.uplift)/dd:null,nx=nxb==null?null:Math.min(1,nxb),net=has?re-dn:null,rev=net==null||nx==null?null:net*nx,eco=rev==null?null:Math.max(0,rev)*(c.isRate-c.ipRate);
+  return {has:has,tx:rt>0?re/rt:null,nxb:nxb,nx:nx,net:net,rev:rev,eco:eco};}
+function missionIp(m){var c=cfg(),tot={rev:0,eco:0,n:0};(m.assetList||[]).forEach(function(a){var r=assetCalc(a);if(r.rev!=null){tot.rev+=r.rev;tot.eco+=r.eco;tot.n++;}});
+  var rf=String(m.rfClient==null?"":m.rfClient)===""?null:num(m.rfClient),tx=rf==null?null:(rf<=0?0:Math.min(tot.rev,rf));
+  return {rev:tot.rev,n:tot.n,eco:tot.eco,taxable:tx,ecoClient:tx==null?null:tx*(c.isRate-c.ipRate)};}
+function mResHtml(m){var r=missionIp(m),n=(m.assetList||[]).length,c=cfg();
+  return '<div>Actifs chiffrés<b class="num">'+r.n+' / '+n+'</b></div><div>Revenu net IP Box<b class="num">'+(r.n?eur(r.rev):"—")+'</b></div><div>Économie d’IS (somme des actifs)<b class="num">'+(r.n?eur(r.eco):"—")+'</b></div>'+(r.n&&r.taxable!=null?'<div>Résultat net taxable à '+pct(c.ipRate,0)+'<b class="num">'+eur(r.taxable)+'</b></div><div>Économie d’IS estimée (plafonnée au résultat fiscal)<b class="num">'+eur(r.ecoClient)+'</b></div>':'');}
+function nxRes(a){var r=assetCalc(a);if(!r.has)return '<div class="small muted">Renseigne revenus et dépenses pour calculer le ratio Nexus.</div>';
+  return (r.tx!=null?'<div>Taux d’éligibilité<b class="num">'+pct(r.tx,1)+'</b></div>':'')+'<div>Ratio Nexus<b class="num">'+(r.nx==null?"—":pct(r.nx,1))+'</b></div><div>Résultat net éligible<b class="num">'+eur(r.net)+'</b></div><div>Revenu net IP Box<b class="num">'+(r.rev==null?"—":eur(r.rev))+'</b></div><div>Économie d’IS<b class="num">'+(r.eco==null?"—":eur(r.eco))+'</b></div>';}
 var SEGRISK={"Non défini":[3,"Aucune méthode retenue : revenus non justifiés, position indéfendable en contrôle."],"Méthode directe (transactions comparables)":[1,"Très solide : proche d’une segmentation explicite. Vérifier la valeur résiduelle de l’équipement."],"Marge – transactions comparables":[2,"Dépend de la pertinence de l’activité comparée ; taux < 10 % ou revenu négatif à surveiller."],"Marge – taux INSEE (EBE ÷ VA)":[2,"Référence externe reconnue, mais indicateur qui n’est pas une marge brute ; taux < 10 % récurrent = méthode non adaptée."],"Marge – taux EBE":[2,"Cohérent avec un taux de marge, mais peut être perçu comme une optimisation (taux trop faible)."],"Marge – taux de marge brute":[3,"Taux très élevé qui écrase la valeur du logiciel ; exclut le personnel. Contrôle de cohérence indispensable."],"Ratio des coûts":[2,"Validée par le TA de Poitiers, mais compare investissement et exploitation (SaaS ou « vache à lait » : part éligible quasi nulle)."],"PI non éligible (jeux, contenus, marques…)":[2,"Exige l’historique complet des coûts de PI ; déduction après les autres revenus."],"Plus-value logicielle (R&D matériel / logiciel)":[3,"Cumule marge matériel et clé R&D ; hypothèses nombreuses, historique depuis le début de la R&D."]};
 var RLAB=["","Faible","Modéré","Élevé"],RCOL=["","var(--good)","var(--warn)","var(--bad)"],VCOL={"Non évalué":"#6b7280","En contrôle":"var(--warn)","Validé":"var(--good)","Rejeté":"var(--bad)"};
-var SEGMENTATIONS=SEGDEF.map(function(d){return d.id;});
+var SEGMENTATIONS=SEGDEF.map(function(d){return d.id;}),NSEGB=SEGDEF.length,SEGSIG="[]",SEGCUST=[],SEGORIG=SEGDEF.map(function(d){return d.id;}),SEGRISK0=null;
+function applySeg(){var st=S.settings||{},L=Array.isArray(st.methodes)?st.methodes:[],R=st.methRen||{},sg=JSON.stringify([L,R]);if(sg===SEGSIG)return;SEGSIG=sg;if(!SEGRISK0)SEGRISK0=Object.assign({},SEGRISK);
+  SEGDEF.length=NSEGB;SEGMENTATIONS.length=0;Object.keys(SEGRISK).forEach(function(k){delete SEGRISK[k];});
+  for(var i=0;i<NSEGB;i++){var o=SEGORIG[i],n=(i>0&&R[o])||o;SEGDEF[i].id=n;SEGMENTATIONS.push(n);if(SEGRISK0[o])SEGRISK[n]=SEGRISK0[o];}
+  L.forEach(function(x){var n=String(x&&x.name||"").trim();if(!n||SEGMENTATIONS.indexOf(n)>=0)return;SEGDEF.push({id:n,intro:String(x.intro||""),formula:"",fields:[],custom:1});SEGMENTATIONS.push(n);SEGRISK[n]=[Math.max(1,Math.min(3,+x.risk||2)),String(x.why||"Méthode personnalisée : à justifier dans le dossier.")];});}
 function segDef(id){for(var i=0;i<SEGDEF.length;i++)if(SEGDEF[i].id===id)return SEGDEF[i];return SEGDEF[0];}
 function margeCalc(f,tm){var R=num(f.R),D=num(f.D),ch=[];var ded=D*(1+tm),elig=R?R-ded:null;
   if(tm<0)ch.push(["Taux de marge négatif : la méthode n’est pas adaptée.",2]);else if(tm<0.1)ch.push(["Taux de marge < 10 % : la méthode est peu adaptée, en chercher une autre.",1]);
@@ -502,14 +523,14 @@ var UI={ collapsed:{}, tab:"synthese", start:store("ipbox.start")||addM(ymOf(new
 var DB=null, USER=null, ME={id:null,name:""}, CAN=false, ONLINE=false;
 
 function cfg(){var s=S.settings||{};return {consultants:(s.consultants&&s.consultants.length?s.consultants:DEFAULTS.consultants),
-  ipRate:s.ipRate!=null?s.ipRate:DEFAULTS.ipRate,isRate:s.isRate!=null?s.isRate:DEFAULTS.isRate,uplift:s.uplift!=null?s.uplift:DEFAULTS.uplift,caTarget:s.caTarget!=null?+s.caTarget:DEFAULTS.caTarget};}
+  ipRate:s.ipRate!=null?s.ipRate:DEFAULTS.ipRate,isRate:s.isRate!=null?s.isRate:DEFAULTS.isRate,uplift:s.uplift!=null?s.uplift:DEFAULTS.uplift,caTarget:s.caTarget!=null?+s.caTarget:DEFAULTS.caTarget,methodes:Array.isArray(s.methodes)?s.methodes:[]};}
 function cons(){return cfg().consultants;}
 function consName(id){var c=cons().filter(function(x){return x.id===id;})[0];return c?c.name:id;}
 function who(id){if(!id)return "—";if(id==="seed")return "Données d’exemple";return S.names[id]||"Un collègue";}
 function mDiff(a,b){var x=a.split("-"),y=b.split("-");return (+y[0]-+x[0])*12+(+y[1]-+x[1]);}
 function endMonth(){var d=isMobile()?4:12,e=UI.end&&UI.end>=UI.start?UI.end:addM(UI.start,d-1);return mDiff(UI.start,e)>35?addM(UI.start,35):e;}
 function months(){var a=[],e=endMonth(),n=mDiff(UI.start,e)+1;for(var i=0;i<n;i++)a.push(addM(UI.start,i));return a;}
-function exYears(){var y=new Date().getFullYear(),r=[];for(var i=y-4;i<=y+1;i++)r.push(String(i));return r;}
+function exYears(){var y=new Date().getFullYear(),r=[];for(var i=y-4;i<=y+1;i++){r.push(String(i));if(i<y+1)r.push(i+"-"+(i+1));}return r;}
 function lbl(m){return (m&&(m.client||m.name))||"Mission sans client";}
 function missionList(){return Array.from(S.missions.entries()).map(function(e){return Object.assign({},e[1],{id:e[0]});}).sort(function(a,b){return lbl(a).localeCompare(lbl(b),"fr");});}
 var PHST=[["ph-audit","Audit","En audit"],["ph-valo","Valorisation","Chiffré"],["ph-just","Justification","Justifié"]];
@@ -572,7 +593,7 @@ function saveDays(mid,cid,ym,raw,quiet){
    .then(function(){logAdd("Staffing · "+(m?lbl(m):"?")+" · "+(phl||consName(cid))+" · "+mLong(ym)+" : "+jr(prev)+" → "+jr(v)+" j","staffing");})
    .catch(function(){toast("Enregistrement impossible, réessaie.");});
 }
-function saveSettings(patch,text){if(!guard())return;var s=Object.assign({},cfg(),patch,{by:ME.id,at:new Date().toISOString()});S.settings=s;render();
+function saveSettings(patch,text){if(!guard())return;var s=Object.assign({},S.settings||{},cfg(),patch,{by:ME.id,at:new Date().toISOString()});S.settings=s;render();
   DB.doc("settings/main").set(s).then(function(){logAdd(text,"réglages");}).catch(function(){toast("Enregistrement impossible.");});}
 
 /* ---------- toast ---------- */
@@ -583,7 +604,7 @@ var toastT;function toast(t){var el=document.getElementById("toast");if(!el){el=
 /* ---------- rendu ---------- */
 var app=document.getElementById("app");
 function editing(){var a=document.activeElement;return a&&a.closest&&a.closest("#app")&&(a.tagName==="INPUT"||a.tagName==="SELECT")&&(a.dataset.k||a.dataset.inl);}
-function render(){
+function render(){applySeg();applyLists();
   if(editing()&&editing()!==undefined&&document.activeElement.dataset.dirty){UI.pending=true;return;}
   UI.pending=false;normStaff();
   var ae=document.activeElement,fid=ae&&ae.id&&ae.closest&&ae.closest("#app")?ae.id:null;
@@ -958,7 +979,9 @@ function vMethodo(){
    rows.slice().sort(function(a,b){return b.r.lvl-a.r.lvl||lbl(a.m).localeCompare(lbl(b.m),"fr");}).map(function(x){var c=x.r.calc,hy=c?(c.tm!=null?'TM '+pct(c.tm,1):(c.part!=null?'Part '+pct(c.part,1):"—")):"—",ck=c&&c.checks&&c.checks.length?c.checks.map(function(k){return '<span class="ckm s'+k[1]+'" title="'+esc(k[0])+'">'+(k[1]===2?'✕':k[1]===1?'⚠':'✓')+'</span>';}).join(""):'<span class="muted">—</span>';
     return '<tr class="clk" data-a="open" data-id="'+esc(x.m.id)+'" tabindex="0"><td class="left">'+esc(lbl(x.m))+(x.m.exercice?' · '+esc(x.m.exercice):'')+'</td><td class="left">'+esc(x.a.name||"Actif "+(x.i+1))+'</td><td class="left">'+esc(x.a.model||"—")+'</td><td class="left">'+esc(x.a.seg||"Non défini")+'</td><td class="num">'+hy+'</td><td class="left">'+ck+'</td><td class="left"><span class="pill" style="background:color-mix(in srgb,'+VCOL[x.a.vs||"Non évalué"]+' 22%,transparent);color:'+VCOL[x.a.vs||"Non évalué"]+'">'+esc(x.a.vs||"Non évalué")+'</span></td><td class="left">'+riskBadge(x.r.lvl)+'</td></tr>';}).join("")+'</tbody></table></div></div>';
   /* fiches */
-  h+='<div class="card"><h2>Fiches méthodes</h2><div class="fiches">'+SEGDEF.filter(function(d){return d.intro;}).map(function(d){return '<details><summary><span>'+esc(d.id)+'</span>'+riskBadge(SEGRISK[d.id][0])+'</summary><div class="small">'+esc(d.intro)+'</div><div class="sform">'+esc(d.formula)+'</div><div class="small muted">Risque : '+esc(SEGRISK[d.id][1])+'</div></details>';}).join("")+'</div></div>';
+  var projOf=function(id){var l=rows.filter(function(x){return (x.a.seg||"Non défini")===id;}).sort(function(a,b){return b.r.lvl-a.r.lvl||lbl(a.m).localeCompare(lbl(b.m),"fr");});
+   return '<div class="mprj"><b>Projets utilisant cette méthode ('+l.length+')</b>'+(l.length?'<div class="scroll"><table class="mtab regt"><thead><tr><th class="left">Client</th><th class="left">Actif</th><th class="left">Statut</th><th class="left">Risque</th></tr></thead><tbody>'+l.map(function(x){var vs=x.a.vs||"Non évalué";return '<tr class="clk" data-a="open" data-id="'+esc(x.m.id)+'" tabindex="0"><td class="left">'+esc(lbl(x.m))+(x.m.exercice?' · '+esc(x.m.exercice):'')+'</td><td class="left">'+esc(x.a.name||"Actif "+(x.i+1))+'</td><td class="left"><span class="pill" style="background:color-mix(in srgb,'+VCOL[vs]+' 22%,transparent);color:'+VCOL[vs]+'">'+esc(vs)+'</span></td><td class="left">'+riskBadge(x.r.lvl)+'</td></tr>';}).join("")+'</tbody></table></div>':'<div class="small muted">Aucun projet n’utilise cette méthode pour l’instant.</div>')+'</div>';};
+  h+='<div class="card"><h2>Fiches méthodes</h2><div class="small muted" style="margin-bottom:10px">Clique sur une méthode pour voir sa fiche et la liste des projets qui l’utilisent.</div><div class="fiches">'+SEGDEF.map(function(d){var n=rows.filter(function(x){return (x.a.seg||"Non défini")===d.id;}).length,rk=SEGRISK[d.id]||[2,""];return '<details><summary><span>'+esc(d.id)+'</span>'+riskBadge(rk[0])+'<span class="pill info num" title="Projets">'+n+' projet'+(n>1?'s':'')+'</span></summary>'+(d.intro?'<div class="small">'+esc(d.intro)+'</div>':'')+(d.formula?'<div class="sform">'+esc(d.formula)+'</div>':'')+(rk[1]?'<div class="small muted">Risque : '+esc(rk[1])+'</div>':'')+projOf(d.id)+'</details>';}).join("")+'</div></div>';
   return h;}
 function vCF(){
   var all=cfList(),today=new Date().toISOString().slice(0,10),in30=new Date(Date.now()+30*864e5).toISOString().slice(0,10);
@@ -1022,26 +1045,36 @@ function openMission(id,focusIp){
    f("Consultant",'<select data-f="consultant"><option value="">Non assigné</option>'+cons().map(function(c){return '<option value="'+esc(c.id)+'"'+(d.consultant===c.id?' selected':'')+'>'+esc(c.name)+'</option>';}).join("")+'</select>')+
    f("Statut",'<select data-f="statut">'+STATUTS.map(function(s){return '<option'+(d.statut===s?' selected':'')+'>'+s+'</option>';}).join("")+'</select>')+
    f("Exercice",'<select data-f="exercice"><option value="">Non renseigné</option>'+exYears().map(function(y){return '<option'+(String(d.exercice)===y?' selected':'')+'>'+y+'</option>';}).join("")+'</select>')+
+   f("Campagne (année de mission)",'<select data-f="campagne"><option value="">Non renseignée</option>'+exYears().filter(function(y){return /^\d{4}$/.test(y);}).map(function(y){return '<option'+(String(d.campagne)===y?' selected':'')+'>'+y+'</option>';}).join("")+'</select>')+
+   f("Honoraires / commentaires",'<textarea rows="2" data-f="honoraires" placeholder="Ex. forfait 18 k€, dossier complet…">'+esc(valAt("honoraires"))+'</textarea>',true)+
    '</fieldset>'+
    '<fieldset><legend>Crédits d’impôt</legend><div class="fld wide"><div class="checks" id="credits" style="grid-template-columns:repeat(3,auto);justify-content:start;gap:8px 28px">'+CREDITS.map(function(x){return '<label><input type="checkbox" data-credit="'+x+'"'+(d.credits.indexOf(x)>=0?' checked':'')+'> '+x+'</label>';}).join("")+'</div></div></fieldset>'+
+   '<fieldset><legend>Données fiscales du client</legend>'+f("SIREN",inp("siren","text",'inputmode="numeric" maxlength="11" placeholder="9 chiffres"'))+
+   f("Régime fiscal",'<select data-f="regime"><option value="">Non renseigné</option>'+REGIMES.map(function(x){return '<option'+(d.regime===x?' selected':'')+'>'+esc(x)+'</option>';}).join("")+'</select>')+
+   f("Résultat fiscal avant IP Box (€)",inp("rfClient","text",'inputmode="decimal" placeholder="Bénéfice, ou déficit en négatif"'))+f("Déficit reportable antérieur (€)",inp("deficit","text",'inputmode="decimal"'))+
+   f("Notes fiscales",'<textarea rows="2" data-f="notesFisc">'+esc(valAt("notesFisc"))+'</textarea>',true)+'</fieldset>'+
    '<fieldset id="ipset"><legend>IP Box</legend>'+
    '<div class="fld wide"><label>Actifs</label><div id="assetlist" class="assets">'+assetsHtml()+'</div><div><button type="button" class="btn" data-a="addasset">+ Ajouter un actif</button></div></div>'+
+   '<div class="fld wide"><label>Synthèse IP Box de la mission</label><div class="result" id="mres">'+mResHtml(d)+'</div></div>'+
    '</fieldset>'+
    '<div class="bar"><div>'+(id&&CAN?'<button class="btn danger" data-a="delmission">Supprimer</button>':'')+'</div><div class="tools"><button class="btn" data-a="close">Annuler</button><button class="btn primary" data-a="savemission"'+(CAN?'':' disabled')+'>Enregistrer</button></div></div>'+
    '</div></div>';
   calcRes();
   if(focusIp){var s=document.getElementById("ipset");if(s)s.scrollIntoView({block:"start"});}else{var n=document.getElementById("f-name");if(n&&!id)n.focus();}
 }
+function aSel(a,i,k,label,list){return '<div class="fld"><label>'+label+'</label><select data-asset="'+i+'" data-key="'+k+'"><option value="">Non renseigné</option>'+list.map(function(x){return '<option'+(a[k]===x?' selected':'')+'>'+esc(x)+'</option>';}).join("")+'</select></div>';}
+function aNum(a,i,k,label){return '<div class="fld"><label>'+label+'</label><input inputmode="decimal" data-asset="'+i+'" data-key="'+k+'" value="'+esc(a[k]==null?"":a[k])+'"></div>';}
 function assetsHtml(){var L=DRAFT.assetList;
   var h=L.length?L.map(function(a,i){return '<div class="asset"><div class="ahd"><b>Actif '+(i+1)+'</b><button type="button" class="btn danger" data-a="delasset" data-i="'+i+'" aria-label="Supprimer l’actif '+(i+1)+'">Supprimer</button></div>'+
     '<div class="fld"><label>Description</label><input data-asset="'+i+'" data-key="name" placeholder="Brevet, logiciel, savoir-faire…" value="'+esc(a.name||"")+'"></div>'+
+    (DRAFT._pr?'':'<div class="agrid">'+aSel(a,i,"type","Type d’actif PI",TYPES_ACTIF)+aSel(a,i,"nature","Nature de l’opération",NATURES)+aSel(a,i,"regroup","Option regroupement",["Oui","Non"])+aSel(a,i,"dossier","Statut du dossier",DOSSIERS)+'</div>')+
     '<div class="agrid"><div class="fld"><label>Modèle d’affaires</label><select data-asset="'+i+'" data-key="model"><option value="">À définir</option>'+MODELES.map(function(x){return '<option'+(a.model===x?' selected':'')+'>'+esc(x)+'</option>';}).join("")+'</select></div>'+
-    '<div class="fld"><label>Méthode de segmentation des revenus</label><select data-asset="'+i+'" data-key="seg">'+SEGMENTATIONS.map(function(x){return '<option'+(a.seg===x?' selected':'')+'>'+esc(x)+'</option>';}).join("")+'</select></div></div>'+segHtml(a,i)+(DRAFT._pr?'':'<div class="agrid"><div class="fld"><label>Statut de la méthode</label><select data-asset="'+i+'" data-key="vs">'+VSTAT.map(function(x){return '<option'+((a.vs||"Non évalué")===x?' selected':'')+'>'+esc(x)+'</option>';}).join("")+'</select></div><div class="fld"><label>Retex / hypothèses retenues</label><textarea rows="2" data-asset="'+i+'" data-key="retex" placeholder="Ce qui a fonctionné, objections, points à retenir…">'+esc(a.retex||"")+'</textarea></div></div>')+'</div>';}).join(""):'<div class="small muted">Aucun actif pour l’instant.</div>';
+    '<div class="fld"><label>Méthode de segmentation des revenus</label><select data-asset="'+i+'" data-key="seg">'+SEGMENTATIONS.map(function(x){return '<option'+(a.seg===x?' selected':'')+'>'+esc(x)+'</option>';}).join("")+'</select></div></div>'+segHtml(a,i)+(DRAFT._pr?'':'<div class="fld"><label>Clé / détail de répartition</label><input data-asset="'+i+'" data-key="cle" placeholder="Ex. prorata coûts R&D, % CA, ETP…" value="'+esc(a.cle||"")+'"></div>')+(DRAFT._pr?'':'<div class="segbox"><div class="small"><b>Revenus et ratio Nexus</b> : ratio = dépenses éligibles × (1 + majoration) ÷ dépenses du dénominateur, plafonné à 100 %.</div><div class="agrid">'+aNum(a,i,"revTot","Revenus totaux du périmètre (€)")+aNum(a,i,"revElig","Revenus éligibles IP Box (€)")+aNum(a,i,"depTot","Dépenses totales R&D (€)")+aNum(a,i,"depNum","Dépenses éligibles, numérateur (€)")+aNum(a,i,"depDen","Dépenses dénominateur (€)")+'</div><div class="sres" id="nres'+i+'">'+nxRes(a)+'</div></div>')+(DRAFT._pr?'':'<div class="agrid"><div class="fld"><label>Statut de la méthode</label><select data-asset="'+i+'" data-key="vs">'+VSTAT.map(function(x){return '<option'+((a.vs||"Non évalué")===x?' selected':'')+'>'+esc(x)+'</option>';}).join("")+'</select></div><div class="fld"><label>Retex / hypothèses retenues</label><textarea rows="2" data-asset="'+i+'" data-key="retex" placeholder="Ce qui a fonctionné, objections, points à retenir…">'+esc(a.retex||"")+'</textarea></div></div>')+'</div>';}).join(""):'<div class="small muted">Aucun actif pour l’instant.</div>';
   return h;}
 function refreshAssets(){var el=document.getElementById("assetlist");if(el)el.innerHTML=assetsHtml();}
 function valAt(path){var p=path.split("."),o=DRAFT;for(var i=0;i<p.length;i++){if(o==null)return "";o=o[p[i]];}return o==null?"":o;}
 function setAt(path,v){var p=path.split("."),o=DRAFT;for(var i=0;i<p.length-1;i++){o=o[p[i]]=o[p[i]]||{};}o[p[p.length-1]]=v;}
-function calcRes(){calcProp();var el=document.getElementById("res");if(!el)return;var r=ipCalc(DRAFT);
+function calcRes(){var mr=document.getElementById("mres");if(mr&&DRAFT)mr.innerHTML=mResHtml(DRAFT);calcProp();var el=document.getElementById("res");if(!el)return;var r=ipCalc(DRAFT);
   el.innerHTML='<div>Ratio Nexus<b class="num">'+pct(r.nx,1)+'</b></div><div>Résultat éligible<b class="num">'+(r.elig==null?"—":eur(r.elig))+'</b></div><div>Impôt IP Box<b class="num">'+(r.tax==null?"—":eur(r.tax))+'</b></div><div>Économie estimée<b class="num">'+(r.eco==null?"—":eur(r.eco))+'</b></div>';}
 function closeModal(){modal.innerHTML="";DRAFT=null;}
 function saveMission(){
@@ -1049,7 +1082,9 @@ function saveMission(){
   var id=d._id||("m"+Date.now().toString(36)+Math.random().toString(36).slice(2,5)),isNew=!d._id,out={};
   ["client","statut","exercice","assetsNote","segmentation","ipStatut"].forEach(function(k){out[k]=String(d[k]||"").trim();});
   if(d.nexusPct!==undefined)out.nexusPct=d.nexusPct;
-  out.consultant=d.consultant||"";out.phase=PHASES.indexOf(d.phase)>=0?d.phase:"En audit";out.name=d.name||String(d.client).trim();out.credits=d.credits.filter(function(x){return CREDITS.indexOf(x)>=0;});out.assetList=d.assetList.map(function(a){return {name:String(a.name||"").trim(),model:a.model||"",seg:SEGMENTATIONS.indexOf(a.seg)>=0?a.seg:"Non défini",f:a.f||{},vs:VSTAT.indexOf(a.vs)>=0?a.vs:"Non évalué",retex:String(a.retex||"").trim()};});out.assets=out.assetList.length?out.assetList.length:(d.assets===""||d.assets==null?"":num(d.assets));out.models=out.assetList.length?out.assetList.map(function(a){return a.model;}).filter(function(x,i,t){return x&&t.indexOf(x)===i;}):d.models.slice();var sg=out.assetList.map(function(a){return a.seg;}).filter(function(x,i,t){return x!=="Non défini"&&t.indexOf(x)===i;});if(out.assetList.length)out.segmentation=sg.length===0?"Non défini":sg.length===1?sg[0]:"Mixte";["tjm","soldDays","tjmBy","notes"].forEach(function(k){if(d[k]!==undefined)out[k]=d[k];});
+  out.campagne=/^\d{4}$/.test(String(d.campagne||""))?String(d.campagne):"";out.honoraires=String(d.honoraires||"").trim();out.notesFisc=String(d.notesFisc||"").trim();out.regime=REGIMES.indexOf(d.regime)>=0?d.regime:"";out.siren=String(d.siren||"").replace(/\s/g,"");
+  if(out.siren&&!/^\d{9}$/.test(out.siren)){toast("SIREN : 9 chiffres attendus.");return;}out.rfClient=nOr(d.rfClient);out.deficit=nOr(d.deficit);
+  out.consultant=d.consultant||"";out.phase=PHASES.indexOf(d.phase)>=0?d.phase:"En audit";out.name=d.name||String(d.client).trim();out.credits=d.credits.filter(function(x){return CREDITS.indexOf(x)>=0;});out.assetList=d.assetList.map(function(a){var o={name:String(a.name||"").trim(),model:a.model||"",seg:SEGMENTATIONS.indexOf(a.seg)>=0?a.seg:"Non défini",f:a.f||{},vs:VSTAT.indexOf(a.vs)>=0?a.vs:"Non évalué",retex:String(a.retex||"").trim(),type:TYPES_ACTIF.indexOf(a.type)>=0?a.type:"",nature:NATURES.indexOf(a.nature)>=0?a.nature:"",regroup:a.regroup==="Oui"||a.regroup==="Non"?a.regroup:"",dossier:DOSSIERS.indexOf(a.dossier)>=0?a.dossier:"",cle:String(a.cle||"").trim()};AFIN.forEach(function(k){o[k]=nOr(a[k]);});return o;});out.assets=out.assetList.length?out.assetList.length:(d.assets===""||d.assets==null?"":num(d.assets));out.models=out.assetList.length?out.assetList.map(function(a){return a.model;}).filter(function(x,i,t){return x&&t.indexOf(x)===i;}):d.models.slice();var sg=out.assetList.map(function(a){return a.seg;}).filter(function(x,i,t){return x!=="Non défini"&&t.indexOf(x)===i;});if(out.assetList.length)out.segmentation=sg.length===0?"Non défini":sg.length===1?sg[0]:"Mixte";["tjm","soldDays","tjmBy","notes"].forEach(function(k){if(d[k]!==undefined)out[k]=d[k];});
   ["ipRevenue","nexus"].forEach(function(k){if(d[k]!==undefined)out[k]=d[k];});
   out.by=ME.id;out.at=new Date().toISOString();
   S.missions.set(id,out);closeModal();render();
@@ -1066,24 +1101,84 @@ function deleteMission(btn){
 }
 
 /* ---------- réglages ---------- */
-var SD=null,SR=null;
-function syncSD(){if(!SD||!modal.querySelector('[data-s]'))return;modal.querySelectorAll('[data-s="name"]').forEach(function(i){SD[+i.dataset.i].name=i.value;});
-  ["caTarget"].forEach(function(k){var e=modal.querySelector('[data-s="'+k+'"]');if(e)SR[k]=e.value;});}
+var SD=null,SR=null,SL=null,SPAGE="general";
+var LISTDEF=[["types","Types d’actif PI",TYPES_ACTIF,"type"],["natures","Natures d’opération",NATURES,"nature"],["dossiers","Statuts du dossier",DOSSIERS,"dossier"],["regimes","Régimes fiscaux",REGIMES,"regime"],["modeles","Modèles d’affaires",MODELES,"model"]],LDEFAULT={};
+LISTDEF.forEach(function(l){LDEFAULT[l[0]]=l[2].slice();});
+function applyLists(){var Ls=(S.settings&&S.settings.listes)||{};LISTDEF.forEach(function(l){var src=Array.isArray(Ls[l[0]])&&Ls[l[0]].length?Ls[l[0]]:LDEFAULT[l[0]];if(JSON.stringify(src)!==JSON.stringify(l[2])){l[2].length=0;src.forEach(function(x){l[2].push(x);});}});}
+function listUsed(key,name){var c=0,f=function(m){if(key==="regimes"){if(m.regime===name)c++;return;}var k=LISTDEF.filter(function(l){return l[0]===key;})[0][3];(m.assetList||[]).forEach(function(a){if(a[k]===name)c++;});};
+  S.missions.forEach(f);if(key==="modeles")S.prospects.forEach(f);return c;}
+function segUsed(n){var c=0,f=function(m){(m.assetList||[]).forEach(function(a){if(a.seg===n)c++;});};S.missions.forEach(f);S.prospects.forEach(f);return c;}
 function consUsed(id){var u=false;S.staffing.forEach(function(x){if(x.c===id)u=true;});S.missions.forEach(function(m){if(m.consultant===id)u=true;});return u;}
-function openSettings(){var c=cfg();SD=c.consultants.map(function(x){return {id:x.id,name:x.name};});SR={caTarget:c.caTarget||""};renderSettings();}
-function renderSettings(){
-  modal.innerHTML='<div class="overlay" data-a="closeov"><div class="panel" role="dialog" aria-modal="true" aria-label="Paramètres"><div class="hd"><h2>Paramètres</h2><button class="btn" data-a="close">Fermer</button></div>'+
-   '<fieldset style="grid-template-columns:1fr"><legend>Consultants</legend>'+SD.map(function(x,i){var used=consUsed(x.id),lock=used||SD.length<=1;
+function syncSD(){if(!SD)return;
+  modal.querySelectorAll('[data-s="name"]').forEach(function(i){SD[+i.dataset.i].name=i.value;});
+  ["caTarget","ipRate","isRate","uplift"].forEach(function(k){var e=modal.querySelector('[data-s="'+k+'"]');if(e)SR[k]=e.value;});
+  modal.querySelectorAll('[data-sl]').forEach(function(i){var r=i.dataset.sl==="meth"?SL.meth[+i.dataset.i]:SL[i.dataset.sl][+i.dataset.i];if(r)r[i.dataset.f]=i.value;});}
+function openSettings(){var c=cfg();SD=c.consultants.map(function(x){return {id:x.id,name:x.name};});
+  SR={caTarget:c.caTarget||"",ipRate:String(Math.round(c.ipRate*10000)/100),isRate:String(Math.round(c.isRate*10000)/100),uplift:String(Math.round(c.uplift*10000)/100)};
+  SL={meth:[]};LISTDEF.forEach(function(l){SL[l[0]]=l[2].map(function(x){return {name:x,orig:x};});});
+  SEGDEF.slice(1,NSEGB).forEach(function(d,i){SL.meth.push({name:d.id,orig:d.id,builtin:SEGORIG[i+1]});});
+  c.methodes.forEach(function(x){SL.meth.push({name:x.name,orig:x.name,builtin:null,intro:x.intro||"",risk:String(x.risk||2),why:x.why||""});});
+  SPAGE="general";renderSettings();}
+var SPAGES=[["general","Général"],["fiscal","Fiscalité"],["listes","Listes"],["methodes","Méthodes de calcul"],["donnees","Exports et import"],["journal","Journal"]];
+function listEditor(key,title,hint){var L=SL[key];return '<fieldset style="grid-template-columns:1fr"><legend>'+title+'</legend>'+L.map(function(x,i){var u=x.orig?listUsed(key,x.orig):0,lock=u>0||L.length<=1;
+    return '<div class="fld"><div style="display:flex;gap:8px"><input aria-label="'+esc(title)+' '+(i+1)+'" data-sl="'+key+'" data-f="name" data-i="'+i+'" value="'+esc(x.name)+'"><button class="btn" data-a="delli" data-l="'+key+'" data-i="'+i+'"'+(lock?' disabled title="'+(u?'Utilisé '+u+' fois : renomme-le plutôt que le retirer':'Garde au moins une valeur')+'"':'')+'>Retirer</button></div></div>';}).join("")+
+    '<div><button class="btn" data-a="addli" data-l="'+key+'">Ajouter une valeur</button></div>'+(hint?'<div class="small muted">'+hint+'</div>':'')+'</fieldset>';}
+function renderSettings(){var pn=modal.querySelector(".panel"),top=pn?pn.scrollTop:0,pg=SPAGE,h="";
+  if(pg==="general"){
+    h='<fieldset style="grid-template-columns:1fr"><legend>Consultants</legend>'+SD.map(function(x,i){var used=consUsed(x.id),lock=used||SD.length<=1;
      return '<div class="fld"><label for="sn'+i+'">Consultant '+(i+1)+'</label><div style="display:flex;gap:8px"><input id="sn'+i+'" data-s="name" data-i="'+i+'" value="'+esc(x.name)+'"><button class="btn" data-a="delcons" data-i="'+i+'"'+(lock?' disabled title="'+(used?'Déjà utilisé dans le staffing ou une mission':'Garde au moins un consultant')+'"':'')+'>Retirer</button></div></div>';}).join("")+
-   '<div><button class="btn" data-a="addcons">Ajouter un consultant</button></div><div class="small muted">Cette liste alimente le menu « Consultant » des missions et les grilles de staffing.</div></fieldset>'+
-   '<fieldset><legend>Objectif</legend><div class="fld"><label>Objectif de CA annuel (€)</label><input data-s="caTarget" type="number" min="0" step="1000" value="'+esc(SR.caTarget)+'"></div></fieldset>'+
-   '<fieldset style="grid-template-columns:1fr"><legend>Thème de couleurs</legend><div class="pals">'+PALETTES.map(function(x){return '<button class="pal" data-a="palette" data-v="'+x.id+'" aria-pressed="'+(curPalette()===x.id)+'">'+x.cols.map(function(c){return '<i style="background:'+c+'"></i>';}).join("")+'<span style="margin-left:10px">'+esc(x.name)+'</span></button>';}).join("")+'</div><div class="small muted">Réglage personnel, mémorisé dans ton navigateur.</div></fieldset>'+
-   '<fieldset style="grid-template-columns:1fr"><legend>Exports et import</legend><div class="small muted">Télécharge une copie des données, ou charge un Excel rempli (modèle vide ou export) : un écran de contrôle s’affiche avant toute écriture.</div><div class="tools"><button class="btn" data-a="exportxlsx">Export Excel</button><button class="btn" data-a="exporttpl" title="Fichier Excel vide à remplir pour préparer un import">Modèle Excel vide</button><button class="btn" data-a="importxlsx" title="Charger un fichier Excel rempli (modèle ou export)">Importer un Excel</button><button class="btn" data-a="exportcsv">Export CSV</button><button class="btn" data-a="exportjson">Sauvegarde JSON</button><button class="btn" data-a="restorejson" title="Recharger une sauvegarde JSON complète (migration ou retour en arrière)">Restaurer une sauvegarde</button></div></fieldset>'+
-   '<fieldset style="grid-template-columns:1fr"><legend>Journal des modifications</legend><div class="small muted">'+S.log.length+' entrée(s) récentes : qui a modifié quoi, et quand.</div>'+logHtml()+'</fieldset>'+
-   '<div class="bar"><span></span><div class="tools"><button class="btn" data-a="close">Annuler</button><button class="btn primary" data-a="savesettings"'+(CAN?'':' disabled')+'>Enregistrer</button></div></div></div></div>';}
+     '<div><button class="btn" data-a="addcons">Ajouter un consultant</button></div><div class="small muted">Cette liste alimente le menu « Consultant » des missions et les grilles de staffing.</div></fieldset>'+
+     '<fieldset><legend>Objectif</legend><div class="fld"><label>Objectif de CA annuel (€)</label><input data-s="caTarget" type="number" min="0" step="1000" value="'+esc(SR.caTarget)+'"></div></fieldset>'+
+     '<fieldset style="grid-template-columns:1fr"><legend>Thème de couleurs</legend><div class="pals">'+PALETTES.map(function(x){return '<button class="pal" data-a="palette" data-v="'+x.id+'" aria-pressed="'+(curPalette()===x.id)+'">'+x.cols.map(function(c){return '<i style="background:'+c+'"></i>';}).join("")+'<span style="margin-left:10px">'+esc(x.name)+'</span></button>';}).join("")+'</div><div class="small muted">Réglage personnel, mémorisé dans ton navigateur.</div></fieldset>';
+  }else if(pg==="fiscal"){
+    h='<fieldset><legend>Paramètres fiscaux (art. 238 CGI)</legend><div class="fld"><label>Taux réduit IP Box (%)</label><input data-s="ipRate" inputmode="decimal" value="'+esc(SR.ipRate)+'"></div><div class="fld"><label>Taux normal d’IS, référence (%)</label><input data-s="isRate" inputmode="decimal" value="'+esc(SR.isRate)+'"></div><div class="fld"><label>Majoration des dépenses Nexus (%)</label><input data-s="uplift" inputmode="decimal" value="'+esc(SR.uplift)+'"></div><div class="small muted" style="grid-column:1/-1">Ces taux servent au calcul du ratio Nexus (numérateur × (1 + majoration) ÷ dénominateur, plafonné à 100 %) et de l’économie d’IS, dans la fiche mission et dans l’export Excel.</div></fieldset>';
+  }else if(pg==="listes"){
+    h='<div class="small muted">Modifie les valeurs proposées dans les listes déroulantes de la fiche mission, de l’import et du modèle Excel. Renommer une valeur met à jour automatiquement les missions qui l’utilisent ; une valeur utilisée ne peut pas être retirée.</div>'+
+     LISTDEF.map(function(l){return listEditor(l[0],l[1]);}).join("");
+  }else if(pg==="methodes"){
+    h='<div class="small muted">Méthodes de segmentation des revenus proposées pour chaque actif. Les méthodes intégrées gardent leur formule et leurs champs de calcul : seul leur nom est modifiable. Tes méthodes personnalisées n’ont pas de calcul automatique (le revenu éligible se saisit sur l’actif).</div><fieldset style="grid-template-columns:1fr"><legend>Méthodes intégrées</legend>'+
+     SL.meth.map(function(x,i){return x.builtin?'<div class="fld"><div style="display:flex;gap:8px"><input aria-label="Méthode intégrée '+(i+1)+'" data-sl="meth" data-f="name" data-i="'+i+'" value="'+esc(x.name)+'"><span class="small muted" style="align-self:center;white-space:nowrap">'+segUsed(x.orig)+' actif(s)</span></div></div>':'';}).join("")+'</fieldset>'+
+     '<fieldset style="grid-template-columns:1fr"><legend>Méthodes personnalisées</legend>'+SL.meth.map(function(x,i){if(x.builtin)return "";var u=x.orig?segUsed(x.orig):0;
+      return '<div class="asset"><div class="ahd"><b>'+esc(x.name||"Nouvelle méthode")+'</b><button class="btn danger" data-a="delmeth" data-i="'+i+'"'+(u?' disabled title="Utilisée par '+u+' actif(s) : renomme-la plutôt que la retirer"':'')+'>Retirer</button></div>'+
+       '<div class="fld"><label>Nom</label><input data-sl="meth" data-f="name" data-i="'+i+'" value="'+esc(x.name)+'" placeholder="Ex. Clé de répartition par ETP"></div>'+
+       '<div class="fld"><label>Description / principe de la méthode</label><textarea rows="2" data-sl="meth" data-f="intro" data-i="'+i+'">'+esc(x.intro||"")+'</textarea></div>'+
+       '<div class="agrid"><div class="fld"><label>Niveau de risque en contrôle</label><select data-sl="meth" data-f="risk" data-i="'+i+'"><option value="1"'+(x.risk==="1"?' selected':'')+'>Faible</option><option value="2"'+(x.risk==="2"||!x.risk?' selected':'')+'>Modéré</option><option value="3"'+(x.risk==="3"?' selected':'')+'>Élevé</option></select></div><div class="fld"><label>Commentaire de risque</label><input data-sl="meth" data-f="why" data-i="'+i+'" value="'+esc(x.why||"")+'" placeholder="Pourquoi ce niveau ?"></div></div></div>';}).join("")+
+     '<div><button class="btn" data-a="addmeth">Ajouter une méthode</button></div></fieldset>';
+  }else if(pg==="donnees"){
+    h='<fieldset style="grid-template-columns:1fr"><legend>Exports et import</legend><div class="small muted">Télécharge une copie des données, ou charge un Excel rempli (modèle vide ou export) : un écran de contrôle s’affiche avant toute écriture.</div><div class="tools"><button class="btn" data-a="exportxlsx">Export Excel</button><button class="btn" data-a="exporttpl" title="Fichier Excel vide à remplir pour préparer un import">Modèle Excel vide</button><button class="btn" data-a="importxlsx" title="Charger un fichier Excel rempli (modèle ou export)">Importer un Excel</button><button class="btn" data-a="exportcsv">Export CSV</button><button class="btn" data-a="exportjson">Sauvegarde JSON</button><button class="btn" data-a="restorejson" title="Recharger une sauvegarde JSON complète (migration ou retour en arrière)">Restaurer une sauvegarde</button></div></fieldset>';
+  }else{
+    h='<fieldset style="grid-template-columns:1fr"><legend>Journal des modifications</legend><div class="small muted">'+S.log.length+' entrée(s) récentes : qui a modifié quoi, et quand.</div>'+logHtml()+'</fieldset>';
+  }
+  modal.innerHTML='<div class="overlay" data-a="closeov"><div class="panel" style="width:min(760px,100%)" role="dialog" aria-modal="true" aria-label="Paramètres"><div class="hd"><h2>Paramètres</h2><button class="btn" data-a="close">Fermer</button></div>'+
+   '<div class="stabs" role="tablist">'+SPAGES.map(function(p){return '<button class="btn" role="tab" data-a="spage" data-v="'+p[0]+'" aria-pressed="'+(pg===p[0])+'" aria-selected="'+(pg===p[0])+'">'+p[1]+'</button>';}).join("")+'</div>'+h+
+   '<div class="bar"><span class="small muted">Les modifications de toutes les pages sont enregistrées ensemble.</span><div class="tools"><button class="btn" data-a="close">Annuler</button><button class="btn primary" data-a="savesettings"'+(CAN?'':' disabled')+'>Enregistrer</button></div></div></div></div>';
+  var np=modal.querySelector(".panel");if(np)np.scrollTop=top;}
+function renMigrate(ren){var now=new Date().toISOString(),n=0,jobs=[];
+  var map=function(a){var b=Object.assign({},a),d=false;[["type","types"],["nature","natures"],["dossier","dossiers"],["model","modeles"],["seg","seg"]].forEach(function(p){var nv=ren[p[1]]&&ren[p[1]][a[p[0]]];if(nv!==undefined){b[p[0]]=nv;d=true;}});return d?b:a;};
+  S.missions.forEach(function(m,id){var o=Object.assign({},m),dirty=false;
+    if(m.regime&&ren.regimes&&ren.regimes[m.regime]!==undefined){o.regime=ren.regimes[m.regime];dirty=true;}
+    if(Array.isArray(m.assetList)&&m.assetList.length){var L=m.assetList.map(function(a){var b=map(a);if(b!==a)dirty=true;return b;});if(dirty){o.assetList=L;o.models=L.map(function(a){return a.model;}).filter(function(x,i,t){return x&&t.indexOf(x)===i;});}}
+    else if(Array.isArray(m.models)){var M=m.models.map(function(x){return ren.modeles&&ren.modeles[x]!==undefined?ren.modeles[x]:x;});if(JSON.stringify(M)!==JSON.stringify(m.models)){o.models=M;dirty=true;}}
+    if(ren.seg&&ren.seg[m.segmentation]!==undefined){o.segmentation=ren.seg[m.segmentation];dirty=true;}
+    if(dirty){o.by=ME.id;o.at=now;S.missions.set(id,o);n++;jobs.push(function(){return DB.doc("missions/"+id).set(o);});}});
+  S.prospects.forEach(function(m,id){if(!Array.isArray(m.assetList))return;var d=false,L=m.assetList.map(function(a){var b=map(a);if(b!==a)d=true;return b;});if(d){var o=Object.assign({},m,{assetList:L,by:ME.id,at:now});S.prospects.set(id,o);n++;jobs.push(function(){return DB.doc("prospects/"+id).set(o);});}});
+  var i=0;function next(){var b=jobs.slice(i,i+15);i+=15;if(!b.length)return Promise.resolve();return Promise.all(b.map(function(j){return j();})).then(next);}
+  return next().then(function(){return n;});}
 function saveSettingsForm(){syncSD();var list=SD.map(function(x){return {id:x.id,name:String(x.name).trim()};}).filter(function(x){return x.name;});
   if(!list.length){toast("Ajoute au moins un consultant.");return;}
-  saveSettings({consultants:list,caTarget:num(SR.caTarget)},"Paramètres modifiés (consultants ou objectif)");closeModal();SD=null;}
+  var pr=function(v,lo,hi){var x=parseFloat(String(v).replace(",","."));return isFinite(x)&&x>=lo&&x<=hi?x/100:null;},ip=pr(SR.ipRate,0,100),is=pr(SR.isRate,0,100),up=pr(SR.uplift,0,500);
+  if(ip==null||is==null||up==null){SPAGE="fiscal";renderSettings();toast("Taux invalides : saisis des pourcentages (ex. 10).");return;}
+  var listes={},ren={types:{},natures:{},dossiers:{},regimes:{},modeles:{},seg:{}},nren=0;
+  for(var q=0;q<LISTDEF.length;q++){var l=LISTDEF[q],seen={},out=[];SL[l[0]].forEach(function(x){var n=String(x.name||"").trim();if(!n)return;if(seen[n.toLowerCase()]){seen.dup=n;return;}seen[n.toLowerCase()]=1;out.push(n);if(x.orig&&x.orig!==n){ren[l[0]][x.orig]=n;nren++;}});
+    if(seen.dup){SPAGE="listes";renderSettings();toast("Doublon dans « "+l[1]+" » : « "+seen.dup+" ».");return;}if(!out.length){SPAGE="listes";renderSettings();toast("« "+l[1]+" » ne peut pas être vide.");return;}listes[l[0]]=out;}
+  var meth=[],methRen={},names={};names["non défini"]=1;
+  for(var k=0;k<SL.meth.length;k++){var x=SL.meth[k],n=String(x.name||"").trim();if(!n&&!x.builtin&&!String(x.intro||"").trim())continue;
+    if(!n||names[n.toLowerCase()]){SPAGE="methodes";renderSettings();toast(!n?"Donne un nom à chaque méthode.":"Nom de méthode déjà utilisé : « "+n+" ».");return;}names[n.toLowerCase()]=1;
+    if(x.builtin){if(n!==x.builtin)methRen[x.builtin]=n;if(x.orig&&x.orig!==n){ren.seg[x.orig]=n;nren++;}}
+    else{meth.push({name:n,intro:String(x.intro||"").trim(),risk:+x.risk||2,why:String(x.why||"").trim()});if(x.orig&&x.orig!==n){ren.seg[x.orig]=n;nren++;}}}
+  saveSettings({consultants:list,caTarget:num(SR.caTarget),ipRate:ip,isRate:is,uplift:up,listes:listes,methodes:meth,methRen:methRen},"Paramètres modifiés (consultants, fiscalité, listes ou méthodes de calcul)");
+  closeModal();SD=null;SL=null;
+  if(nren)renMigrate(ren).then(function(n){render();if(n){toast(n+" fiche(s) mise(s) à jour suite au renommage.");logAdd("Renommage de valeurs de listes : "+n+" fiche(s) mission/prospect mise(s) à jour","réglages");}}).catch(function(){toast("Renommage appliqué en partie : recharge la page pour vérifier.");});}
 
 /* ---------- exports ---------- */
 function csvCell(v){v=String(v==null?"":v);return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
@@ -1101,8 +1196,8 @@ function xlBuild(){var X=new window.ExcelJS.Workbook(),NAVY="FF374151",GOLD="FF9
   function totalRow(ws,n,labelCol,sumCols){var r=ws.addRow([]);r.getCell(labelCol).value="Total (lignes filtrées)";sumCols.forEach(function(ci){var L=ws.getColumn(ci).letter;r.getCell(ci).value={formula:"SUBTOTAL(109,"+L+"2:"+L+(n+1)+")"};r.getCell(ci).numFmt=ws.getColumn(ci).numFmt||ws.getColumn(ci).style.numFmt;});r.eachCell({includeEmpty:true},function(c){c.font={bold:true};c.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFF6F7FB"}};});}
   var ml=missionList(),mo=function(ym){var p=ym.split("-");return new Date(Date.UTC(+p[0],+p[1]-1,1));},loc=function(iso){var d=new Date(iso);return new Date(d.getTime()-d.getTimezoneOffset()*60000);};
   /* Missions */
-  var rm=ml.map(function(m){var a=missionAll(m.id);return [lbl(m),m.exercice?+m.exercice:null,m.consultant?consName(m.consultant):"",m.statut||"A lancer",noPhase(m)?"":phaseOf(m),creditTxt(m),(m.assetList||[]).length,(m.models||[]).join(" / "),m.segmentation||"",+m.tjm||null,a.days,a.ca];});
-  var w1=sheet("Missions",[["Client",30],["Exercice",10],["Consultant",18],["Statut",13],["Phase",13],["CIR / CII",14],["Actifs",9],["Modèles d’affaires",26],["Segmentation",24],["TJM",11,EUR],["Jours",10,DAYS],["CA",14,EUR]],rm,{freezeCols:1});totalRow(w1,rm.length,1,[7,11,12]);
+  var rm=ml.map(function(m){var a=missionAll(m.id);return [lbl(m),/^\d{4}$/.test(String(m.exercice||""))?+m.exercice:(m.exercice||null),m.consultant?consName(m.consultant):"",m.statut||"A lancer",noPhase(m)?"":phaseOf(m),creditTxt(m),(m.assetList||[]).length,(m.models||[]).join(" / "),m.segmentation||"",+m.tjm||null,a.days,a.ca,m.campagne||null,m.siren||null,m.regime||"",m.rfClient===""||m.rfClient==null?null:+m.rfClient,m.deficit===""||m.deficit==null?null:+m.deficit,m.notesFisc||"",m.honoraires||"",(function(){var q=missionIp(m);return q.n?q.rev:null;})(),(function(){var q=missionIp(m);return q.n?(q.taxable!=null?q.ecoClient:q.eco):null;})()];});
+  var w1=sheet("Missions",[["Client",30],["Exercice",10],["Consultant",18],["Statut",13],["Phase",13],["CIR / CII",14],["Actifs",9],["Modèles d’affaires",26],["Segmentation",24],["TJM",11,EUR],["Jours",10,DAYS],["CA",14,EUR],["Campagne",11],["SIREN",13,"@"],["Régime fiscal",30],["Résultat fiscal avant IP Box (€)",20,EUR],["Déficit reportable antérieur (€)",20,EUR],["Notes fiscales",34],["Honoraires / commentaires",34],["Revenu net IP Box (€)",18,EUR],["Économie d’IS estimée (€)",18,EUR]],rm,{freezeCols:1});totalRow(w1,rm.length,1,[7,11,12,20,21]);
   /* Staffing détail */
   var docs=Array.from(S.staffing.values()).filter(function(s){return S.missions.has(s.mission);}).sort(function(a,b){return a.m<b.m?-1:a.m>b.m?1:lbl(S.missions.get(a.mission)).localeCompare(lbl(S.missions.get(b.mission)),"fr");});
   var w2=sheet("Staffing détail",[["Mission",30],["Consultant",18],["Phase",14],["Mois",11,"mmm yyyy"],["Jours",9,DAYS],["TJM",10,EUR],["CA",13,EUR],["Modifié par",18],["Modifié le",18,"dd/mm/yyyy hh:mm"]],docs.map(function(s,i){var m=S.missions.get(s.mission),tj=tjmFor(m,s.c);return [lbl(m),consName(s.c),dph(s),mo(s.m),+s.days||0,tj||null,{formula:"E"+(i+2)+"*F"+(i+2),result:(+s.days||0)*tj},who(s.by),s.at?loc(s.at):null];}),{freezeCols:1});totalRow(w2,docs.length,1,[5,7]);
@@ -1116,7 +1211,10 @@ function xlBuild(){var X=new window.ExcelJS.Workbook(),NAVY="FF374151",GOLD="FF9
   function ws3L(n){return w3&&w3.getColumn?w3.getColumn(n).letter:colL(n);}
   var tr=w3.addRow([]);tr.getCell(1).value="Total jours";mons.forEach(function(y,i){var L=w3.getColumn(3+i).letter;tr.getCell(3+i).value={formula:"SUM("+L+"2:"+L+(1+ks.length)+")"};tr.getCell(3+i).numFmt=DAYS;});var LT=w3.getColumn(3+mons.length).letter;tr.getCell(3+mons.length).value={formula:"SUM("+LT+"2:"+LT+(1+ks.length)+")"};tr.getCell(3+mons.length).numFmt=DAYS;tr.eachCell({includeEmpty:true},function(c){c.font={bold:true};c.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFF6F7FB"}};});
   /* Actifs */
-  var ar=mRows();sheet("Actifs",[["Mission",28],["Actif",28],["Modèle d’affaires",24],["Segmentation",26],["Statut de validation",18],["Niveau de risque",16],["Retex",50]],ar.map(function(x){return [lbl(x.m),x.a.name||"Actif "+(x.i+1),x.a.model||"",x.a.seg||"Non défini",x.a.vs||"Non évalué",RLAB[x.r.lvl]||"",x.a.retex||""];}),{freezeCols:1});
+  var ar=mRows();var wa=sheet("Actifs",ACOLS.concat([["Niveau de risque",16]]),ar.map(function(x,i){var a=x.a,r=assetCalc(a),n=i+2,F=aFormulas(n),v=function(k){return a[k]===""||a[k]==null?null:+a[k];},fv=function(k,val){return val==null?"":val;};
+    var row=[lbl(x.m),/^\d{4}$/.test(String(x.m.exercice||""))?+x.m.exercice:(x.m.exercice||null),a.name||"Actif "+(x.i+1),a.type||"",a.nature||"",a.regroup||"",a.model||"",a.seg||"Non défini",a.cle||"",a.dossier||"",a.vs||"Non évalué",a.retex||"",v("revTot"),v("revElig"),v("depTot"),v("depNum"),v("depDen")];
+    [["tx",18],["nxb",19],["nx",20],["net",21],["rev",22],["eco",23]].forEach(function(p){row.push({formula:F[p[1]],result:r[p[0]]==null?"":r[p[0]]});});row.push(RLAB[x.r.lvl]||"");return row;}),{freezeCols:1});
+  paramSheet(X,NAVY,GOLD);
   /* CF */
   var cf=cfList();sheet("Contrôles fiscaux",[["Client",26],["Mission",28],["Consultant",16],["Notifié le",13,DT],["Étape",34],["Échéance",13,DT],["Prochaine action",36],["Statut",10],["Notes",40]],cf.map(function(x){var m=x.missionId?S.missions.get(x.missionId):null,d=function(v){if(!v)return null;var q=String(v).split("-");return new Date(Date.UTC(+q[0],+q[1]-1,+q[2]));};return [x.client||"",m?lbl(m):"",x.consultant?consName(x.consultant):"",d(x.dateNotif),x.etape||"",d(x.echeance),x.action||"",x.statut||"",x.notes||""];}),{freezeCols:1});
   /* Commerce */
@@ -1125,18 +1223,23 @@ function xlBuild(){var X=new window.ExcelJS.Workbook(),NAVY="FF374151",GOLD="FF9
   var cur=ymOf(new Date()),Y=UI.year,sy=cons().map(function(c){var dP=0,dF=0,cP=0,cF=0,mi={};S.staffing.forEach(function(s){if(s.c!==c.id||String(s.m).slice(0,4)!==String(Y))return;var m=S.missions.get(s.mission);if(!m)return;var d=+s.days||0,ca=d*tjmFor(m,s.c);mi[s.mission]=1;if(s.m<cur){dP+=d;cP+=ca;}else{dF+=d;cF+=ca;}});return [c.name,Object.keys(mi).length,dP,dF,cP,cF];});
   var w7=sheet("Synthèse "+Y,[["Consultant",22],["Missions",10],["Jours réalisés",14,DAYS],["Jours à venir",14,DAYS],["CA réalisé",15,EUR],["CA à venir",15,EUR]],sy);totalRow(w7,sy.length,1,[2,3,4,5,6]);
   X.views=[{activeTab:0}];return X;}
+var ACOLS=[["Client",30],["Exercice",12],["Actif (nom / réf.)",30],["Type d’actif PI",34],["Nature de l’opération",34],["Option regroupement",14],["Modèle d’affaires",26],["Méthode de calcul (segmentation)",30],["Clé / détail de répartition",30],["Statut du dossier",34],["Statut de validation",16],["Retex",36],["Revenus totaux (€)",16,'#,##0 "€"'],["Revenus éligibles IP Box (€)",18,'#,##0 "€"'],["Dépenses totales R&D (€)",18,'#,##0 "€"'],["Dépenses éligibles - numérateur (€)",20,'#,##0 "€"'],["Dépenses dénominateur (€)",18,'#,##0 "€"'],["Taux d’éligibilité",13,"0.0%"],["Ratio Nexus brut",13,"0.0%"],["Ratio Nexus plafonné",13,"0.0%"],["Résultat net éligible (€)",18,'#,##0 "€"'],["Revenu net IP Box (€)",18,'#,##0 "€"'],["Économie d’IS théorique (€)",18,'#,##0 "€"']];
+function aFormulas(r){return {18:'IF(OR(M'+r+'="",N'+r+'=""),"",IFERROR(N'+r+'/M'+r+',""))',19:'IF(OR(P'+r+'="",Q'+r+'=""),"",IFERROR(P'+r+'*Paramètres!$B$3/Q'+r+',""))',20:'IF(S'+r+'="","",MIN(Paramètres!$B$4,S'+r+'))',21:'IF(OR(N'+r+'="",P'+r+'=""),"",N'+r+'-P'+r+')',22:'IF(OR(U'+r+'="",T'+r+'=""),"",U'+r+'*T'+r+')',23:'IF(V'+r+'="","",MAX(0,V'+r+')*(Paramètres!$B$2-Paramètres!$B$1))'};}
+function paramSheet(X,NAVY,GOLD){var c=cfg(),ws=X.addWorksheet("Paramètres",{properties:{tabColor:{argb:"FFCBD5E1"}}});ws.columns=[{width:34},{width:12},{width:70}];
+  [["Taux réduit IP Box",c.ipRate,"0.0%","Copie des réglages de l’outil au moment de l’export."],["Taux normal IS (référence)",c.isRate,"0.0%",""],["Majoration dépenses Nexus (1 + taux)",1+c.uplift,"0.00","Numérateur × 130 % par défaut."],["Plafond ratio Nexus",1,"0.0%","Le ratio ne peut pas dépasser 100 %."]].forEach(function(r,i){var row=ws.addRow([r[0],r[1],r[3]]);row.getCell(2).numFmt=r[2];row.getCell(1).font={bold:true,color:{argb:NAVY}};row.getCell(3).font={italic:true,color:{argb:"FF8A8FA8"}};});
+  ws.addRow([]);ws.addRow(["Ces paramètres alimentent uniquement les colonnes calculées de l’onglet Actifs IP Box. Pour changer ceux de l’outil : Réglages."]).getCell(1).font={italic:true,color:{argb:"FF8A8FA8"}};return ws;}
 function colL(n){var s="";while(n>0){var r=(n-1)%26;s=String.fromCharCode(65+r)+s;n=Math.floor((n-1)/26);}return s;}
 function exportXlsx(){toast("Génération du fichier Excel…");
   xlLoad().then(function(){var X=xlBuild();return X.xlsx.writeBuffer();}).then(function(buf){return window.claude.use("downloads").then(function(d){if(!d){toast("Téléchargement indisponible dans cette vue.");return;}var nm="activite-ip-box-"+ymOf(new Date())+".xlsx";
     return d.save({filename:nm,data:buf}).then(function(){toast("Excel prêt : "+nm);});});}).catch(function(e){try{console.error("xlsx",e&&e.stack||e);}catch(x){}toast("Impossible de générer le fichier Excel ("+(e&&e.message==="lib"?"bibliothèque non chargée":"erreur")+").");});}
 function xlTemplate(){var X=new window.ExcelJS.Workbook(),NAVY="FF374151",GOLD="FF94A3B8",EX={italic:true,color:{argb:"FF8A8FA8"}},N=300;X.creator="Activité IP Box";X.created=new Date();
-  var cs=cons().map(function(c){return c.name;}),L={"Consultants":cs,"Statuts mission":STATUTS,"Phases mission":PHASES,"Phases staffing":PHST.map(function(p){return p[1];}),"Étapes CF":CF_ETAPES,"Statuts CF":CF_STATUTS,"Statuts prospect":PRSTAT,"Cross-selling":["Oui","Non"],"Domaines":DOMAINES,"Segmentation":SEGMENTATIONS};
+  var cs=cons().map(function(c){return c.name;}),L={"Consultants":cs,"Statuts mission":STATUTS,"Phases mission":PHASES,"Phases staffing":PHST.map(function(p){return p[1];}),"Étapes CF":CF_ETAPES,"Statuts CF":CF_STATUTS,"Statuts prospect":PRSTAT,"Cross-selling":["Oui","Non"],"Domaines":DOMAINES,"Segmentation":SEGMENTATIONS,"Types d’actif PI":TYPES_ACTIF,"Natures d’opération":NATURES,"Statuts du dossier":DOSSIERS,"Régimes fiscaux":REGIMES,"Modèles d’affaires":MODELES,"Statuts de validation":VSTAT};
   var guide=X.addWorksheet("Mode d’emploi",{properties:{tabColor:{argb:GOLD}}});guide.getColumn(1).width=110;
-  var G=[["Modèle d’import · Activité IP Box",1],["",0],["Comment remplir ce fichier",2],["1. Une ligne = un enregistrement. Remplis les onglets Missions, Staffing détail, Contrôles fiscaux et Commerce (les onglets que tu n’utilises pas peuvent rester vides).",0],
+  var G=[["Modèle d’import · Activité IP Box",1],["",0],["Comment remplir ce fichier",2],["1. Une ligne = un enregistrement. Remplis les onglets Missions, Actifs IP Box, Staffing détail, Contrôles fiscaux et Commerce (les onglets que tu n’utilises pas peuvent rester vides).",0],
    ["2. Ne change ni l’ordre ni le nom des colonnes : l’import lit les colonnes par leur titre.",0],["3. Les lignes d’exemple (nom commençant par « [Exemple] », en gris italique) sont à supprimer ou à écraser avant tout chargement.",0],
-   ["4. Les listes déroulantes viennent de l’onglet Listes. Les consultants proviennent des paramètres de l’outil.",0],["5. Une mission est identifiée par le couple Client + Exercice. Dans Staffing détail et Contrôles fiscaux, choisis la mission dans la liste (nom du client).",0],
+   ["4. Les listes déroulantes viennent de l’onglet Listes. Les consultants proviennent des paramètres de l’outil.",0],["5. Une mission est identifiée par le couple Client + Exercice. L’exercice s’écrit « 2026 » ou, s’il est à cheval sur deux années, « 2025-2026 ». Dans Staffing détail et Contrôles fiscaux, choisis la mission dans la liste (nom du client).",0],
    ["6. Dates au format jj/mm/aaaa. Dans Staffing détail, « Mois » = n’importe quelle date du mois (ex. 01/03/2026). Jours et montants : nombres, sans unité.",0],["",0],["Comment fonctionne l’import",2],["Réglages > Importer un Excel : choisis ce fichier ; un écran de contrôle liste ce qui sera créé, modifié, inchangé ou en erreur. Rien n’est écrit avant ta confirmation.",0],
-   ["• L’import crée les lignes nouvelles et met à jour les existantes, sans jamais rien supprimer. Une cellule vide laisse la valeur existante inchangée.",0],["• Identification : mission = Client + Exercice ; staffing = mission + phase + mois ; contrôle fiscal = client + date de notification ; prospect = nom.",0],["• Les colonnes calculées d’un export (Actifs, Jours, CA, Total) sont ignorées ; seules les colonnes de ce modèle comptent. Staffing détail : la colonne TJM est informative (le TJM se règle dans l’onglet Missions).",0]];
+   ["• L’import crée les lignes nouvelles et met à jour les existantes, sans jamais rien supprimer. Une cellule vide laisse la valeur existante inchangée.",0],["• Identification : mission = Client + Exercice ; actif = mission + nom de l’actif ; staffing = mission + phase + mois ; contrôle fiscal = client + date de notification ; prospect = nom.",0],["• Les colonnes calculées (ratio Nexus, revenu net, économie d’IS, Actifs, Jours, CA, Total) sont ignorées ; seules les colonnes de ce modèle comptent. Staffing détail : la colonne TJM est informative (le TJM se règle dans l’onglet Missions).",0]];
   G.forEach(function(g,i){var r=guide.addRow([g[0]]);r.getCell(1).alignment={wrapText:true,vertical:"top"};if(g[1]===1)r.getCell(1).font={bold:true,size:16,color:{argb:NAVY}};if(g[1]===2)r.getCell(1).font={bold:true,size:12,color:{argb:GOLD}};});
   var lst=X.addWorksheet("Listes",{properties:{tabColor:{argb:"FFCBD5E1"}}}),ref={};Object.keys(L).forEach(function(k,i){var col=lst.getColumn(i+1);col.width=Math.max(18,k.length+4);lst.getCell(1,i+1).value=k;lst.getCell(1,i+1).font={bold:true,color:{argb:"FFFFFFFF"}};lst.getCell(1,i+1).fill={type:"pattern",pattern:"solid",fgColor:{argb:NAVY}};L[k].forEach(function(v,j){lst.getCell(j+2,i+1).value=v;});ref[k]="Listes!$"+colL(i+1)+"$2:$"+colL(i+1)+"$"+(L[k].length+1+(k==="Consultants"?10:0));});
   function sheet(name,cols,ex,dv){var ws=X.addWorksheet(name,{views:[{state:"frozen",ySplit:1,xSplit:1}],properties:{tabColor:{argb:GOLD}}});
@@ -1149,8 +1252,12 @@ function xlTemplate(){var X=new window.ExcelJS.Workbook(),NAVY="FF374151",GOLD="
       else if(d.date)cell.dataValidation={type:"date",operator:"greaterThan",allowBlank:true,formulae:[new Date(Date.UTC(2000,0,1))],showErrorMessage:true,errorTitle:"Date attendue",error:"Saisis une date (jj/mm/aaaa)."};}
     ws.autoFilter={from:{row:1,column:1},to:{row:1,column:cols.length}};return ws;}
   var EUR='#,##0 "€"',DAYS='#,##0.0',DT="dd/mm/yyyy",ex=function(y,m,d){return new Date(Date.UTC(y,m-1,d));};
-  sheet("Missions",[["Client",30],["Exercice",10,"0"],["Consultant",18],["Statut",13],["Phase",13],["CIR / CII",14],["Modèles d’affaires",26],["Segmentation",24],["TJM",11,EUR]],["[Exemple] Société Alpha",2025,cs[0]||"","En cours","En audit","CIR","","Non défini",1200],
-    {"Exercice":{num:1},"Consultant":{list:ref["Consultants"]},"Statut":{list:ref["Statuts mission"]},"Phase":{list:ref["Phases mission"]},"Segmentation":{list:ref["Segmentation"]},"TJM":{num:1}});
+  sheet("Missions",[["Client",30],["Exercice",12],["Consultant",18],["Statut",13],["Phase",13],["CIR / CII",14],["Modèles d’affaires",26],["Segmentation",24],["TJM",11,EUR],["Campagne",11],["SIREN",13,"@"],["Régime fiscal",30],["Résultat fiscal avant IP Box (€)",20,EUR],["Déficit reportable antérieur (€)",20,EUR],["Notes fiscales",34],["Honoraires / commentaires",34]],["[Exemple] Société Alpha",2025,cs[0]||"","En cours","En audit","CIR","","Non défini",1200,2026,"812345678",REGIMES[0],850000,120000,"PME innovante","Forfait, dossier complet"],
+    {"Consultant":{list:ref["Consultants"]},"Statut":{list:ref["Statuts mission"]},"Phase":{list:ref["Phases mission"]},"Segmentation":{list:ref["Segmentation"]},"TJM":{num:1},"Régime fiscal":{list:ref["Régimes fiscaux"]},"Déficit reportable antérieur (€)":{num:1}});
+  var wA=sheet("Actifs IP Box",ACOLS,["[Exemple] Société Alpha",2025,"Plateforme SaaS Core",TYPES_ACTIF[0],NATURES[3],"Non",MODELES[0],SEGMENTATIONS[0],"Prorata des coûts R&D",DOSSIERS[2],"Non évalué","",1200000,820000,310000,240000,260000],
+    {"Type d’actif PI":{list:ref["Types d’actif PI"]},"Nature de l’opération":{list:ref["Natures d’opération"]},"Option regroupement":{list:ref["Cross-selling"]},"Modèle d’affaires":{list:ref["Modèles d’affaires"]},"Méthode de calcul (segmentation)":{list:ref["Segmentation"]},"Statut du dossier":{list:ref["Statuts du dossier"]},"Statut de validation":{list:ref["Statuts de validation"]},"Revenus totaux (€)":{num:1},"Revenus éligibles IP Box (€)":{num:1},"Dépenses totales R&D (€)":{num:1},"Dépenses éligibles - numérateur (€)":{num:1},"Dépenses dénominateur (€)":{num:1}});
+  for(var rr=2;rr<=N;rr++){var FF=aFormulas(rr);Object.keys(FF).forEach(function(k){var cc=wA.getCell(rr,+k);cc.value={formula:FF[k]};cc.numFmt=ACOLS[k-1][2];cc.font=rr===2?EX:{color:{argb:"FF64748B"}};});}
+  paramSheet(X,NAVY,GOLD);
   sheet("Staffing détail",[["Mission",30],["Consultant",18],["Phase",14],["Mois",11,"mmm yyyy"],["Jours",9,DAYS],["TJM",10,EUR]],["[Exemple] Société Alpha",cs[0]||"","Audit",ex(2026,3,1),12,1200],
     {"Mission":{list:"Missions!$A$2:$A$"+N},"Consultant":{list:ref["Consultants"]},"Phase":{list:ref["Phases staffing"]},"Mois":{date:1},"Jours":{num:1},"TJM":{num:1}});
   sheet("Contrôles fiscaux",[["Client",26],["Mission",28],["Consultant",16],["Notifié le",13,DT],["Étape",34],["Échéance",13,DT],["Prochaine action",36],["Statut",10],["Notes",40]],["[Exemple] Société Alpha","[Exemple] Société Alpha",cs[0]||"",ex(2026,2,10),CF_ETAPES[0],ex(2026,4,15),"Envoyer les réponses au vérificateur","En cours",""],
@@ -1179,6 +1286,7 @@ function iRows(ws,need){if(!ws)return null;var hd={};ws.getRow(1).eachCell({incl
   var out=[];ws.eachRow({includeEmpty:false},function(r,n){if(n===1)return;var o={_n:n},any=false,first=null;Object.keys(hd).forEach(function(k){var v=iCv(r.getCell(hd[k]));o[k]=v;if(v!==""&&v!=null)any=true;});
     if(!any)return;var f=iStr(r.getCell(1).value&&iCv(r.getCell(1)));var f1=iNz(f);if(f1.indexOf("[exemple]")===0||f1.indexOf("total")===0)return;out.push(o);});return {missing:[],rows:out};}
 function iConsId(v){var k=iNz(v);if(!k)return "";var l=cons();for(var i=0;i<l.length;i++)if(iNz(l[i].name)===k||iNz(l[i].id)===k)return l[i].id;return undefined;}
+function iEx(s){s=String(s==null?"":s).trim();if(!s)return "";var m=s.match(/^(\d{4})(?:\.0+)?$/);if(m)return +m[1]>=2000&&+m[1]<=2100?m[1]:undefined;m=s.match(/^(\d{4})\s*[-\/–—]\s*(\d{4})$/);if(m&&+m[2]===+m[1]+1&&+m[1]>=2000&&+m[2]<=2100)return m[1]+"-"+m[2];return undefined;}
 function iDiff(old,nw,keys){var d=[];keys.forEach(function(k){if(JSON.stringify(old[k]==null?"":old[k])!==JSON.stringify(nw[k]==null?"":nw[k]))d.push(k);});return d;}
 function iPlan(wb){
   var P={sheets:[],writes:[],found:0},now=new Date().toISOString(),me=ME.id;
@@ -1186,7 +1294,7 @@ function iPlan(wb){
   function add(s,n,label,act,msg){s.rows.push({n:n,label:label,act:act,msg:msg||""});}
   function by(x){return x&&x.by&&x.by!==me&&x.by!=="seed"?" · écrase une saisie de "+who(x.by):"";}
   /* ---- Missions ---- */
-  var msh=sh("Missions"),mk={},mByName={};
+  var msh=sh("Missions"),mk={},mByName={},mwr={};
   S.missions.forEach(function(m,id){mk[iNz(lbl(m))+"|"+String(m.exercice||"")]=id;});
   var MX={};/* id -> doc (état final) */ S.missions.forEach(function(m,id){MX[id]=m;});
   function reg(id){var m=MX[id],k=iNz(lbl(m));(mByName[k]=mByName[k]||[]).indexOf(id)<0&&mByName[k].push(id);}
@@ -1194,27 +1302,54 @@ function iPlan(wb){
   var rm=iRows(iSheet(wb,["missions"]),["Client"]);
   if(rm){P.found++;if(rm.missing.length)add(msh,0,"(onglet)","err","Colonne manquante : "+rm.missing.join(", "));
     rm.rows.forEach(function(r){var cl=iStr(r["client"]),lab=cl||"(sans client)",err=[];if(!cl){add(msh,r._n,lab,"err","Client manquant");return;}
-      var ex=iStr(r["exercice"]),exN=iNum(ex);if(ex!==""&&(isNaN(exN)||exN<2000||exN>2100))err.push("Exercice invalide « "+ex+" »");
+      var ex0=iStr(r["exercice"]),ex=iEx(ex0);if(ex===undefined){err.push("Exercice invalide « "+ex0+" » (attendu : 2026 ou 2025-2026)");ex="";}
       var cid=iConsId(iStr(r["consultant"]));if(cid===undefined)err.push("Consultant inconnu « "+iStr(r["consultant"])+" »");
       var st=iPick(iStr(r["statut"]),STATUTS);if(st===undefined)err.push("Statut inconnu « "+iStr(r["statut"])+" »");
       var ph=iPick(iStr(r["phase"]),PHASES);if(ph===undefined)err.push("Phase inconnue « "+iStr(r["phase"])+" »");
       var cr=null,crs=iStr(r["cir / cii"]);if(crs){cr=[];crs.split(/\s*(?:\+|,|;|\/|&| et )\s*/i).forEach(function(x){if(!x)return;var p=iPick(x,CREDITS);if(p===undefined)err.push("Crédit inconnu « "+x+" »");else if(p&&cr.indexOf(p)<0)cr.push(p);});}
       var sg=iPick(iStr(r["segmentation"]),SEGMENTATIONS);if(sg===undefined)err.push("Segmentation inconnue « "+iStr(r["segmentation"])+" »");
       var tj=iNum(r["tjm"]);if(tj!==null&&(isNaN(tj)||tj<0))err.push("TJM invalide");
+      var cp=iStr(r["campagne"]);if(cp&&!/^\d{4}$/.test(cp.replace(/\.0+$/,"")))err.push("Campagne invalide « "+cp+" »");cp=cp.replace(/\.0+$/,"");
+      var sn=iStr(r["siren"]).replace(/\s/g,"").replace(/\.0+$/,"");if(sn&&/^\d{8}$/.test(sn))sn="0"+sn;if(sn&&!/^\d{9}$/.test(sn))err.push("SIREN : 9 chiffres attendus");
+      var rg=iPick(iStr(r["regime fiscal"]),REGIMES);if(rg===undefined)err.push("Régime fiscal inconnu « "+iStr(r["regime fiscal"])+" »");
+      var rfv=iNum(r["resultat fiscal avant ip box (€)"]);if(rfv!==null&&isNaN(rfv))err.push("Résultat fiscal invalide");var dfv=iNum(r["deficit reportable anterieur (€)"]);if(dfv!==null&&(isNaN(dfv)||dfv<0))err.push("Déficit reportable invalide");
+      var nf=iStr(r["notes fiscales"]),hon=iStr(r["honoraires / commentaires"]);
       var mo=iStr(r["modeles d'affaires"]),models=mo?mo.split(/\s*(?:\/|;|,)\s*/).filter(Boolean):null;
       if(err.length){add(msh,r._n,lab+(ex?" · "+ex:""),"err",err.join(" ; "));return;}
-      var key=iNz(cl)+"|"+(ex===""?"":String(exN)),id=mk[key];
-      var patch={};if(ex!=="")patch.exercice=String(exN);if(cid)patch.consultant=cid;if(st)patch.statut=st;if(ph)patch.phase=ph;if(cr)patch.credits=cr;if(sg)patch.segmentation=sg;if(tj!==null)patch.tjm=tj;if(models)patch.models=models;
+      var key=iNz(cl)+"|"+ex,id=mk[key];
+      var patch={};if(ex!=="")patch.exercice=ex;if(cid)patch.consultant=cid;if(st)patch.statut=st;if(ph)patch.phase=ph;if(cr)patch.credits=cr;if(sg)patch.segmentation=sg;if(tj!==null)patch.tjm=tj;if(models)patch.models=models;if(cp)patch.campagne=cp;if(sn)patch.siren=sn;if(rg)patch.regime=rg;if(rfv!==null)patch.rfClient=rfv;if(dfv!==null)patch.deficit=dfv;if(nf)patch.notesFisc=nf;if(hon)patch.honoraires=hon;
       if(id){var old=MX[id],d=iDiff(old,patch,Object.keys(patch));if(patch.exercice!==undefined&&String(old.exercice||"")===patch.exercice)d=d.filter(function(k){return k!=="exercice";});
         if(!d.length){add(msh,r._n,lab+(ex?" · "+ex:""),"same");return;}
         var out=Object.assign({},old,patch,{by:me,at:now});var o2=out;if(patch.phase&&noPhase(o2))out.phase=old.phase;MX[id]=out;
-        P.writes.push({k:"m",id:id,doc:out});add(msh,r._n,lab+(ex?" · "+ex:""),"upd",d.length+" champ(s) : "+d.join(", ")+by(old));}
+        var we0={k:"m",id:id,doc:out};P.writes.push(we0);mwr[id]=we0;add(msh,r._n,lab+(ex?" · "+ex:""),"upd",d.length+" champ(s) : "+d.join(", ")+by(old));}
       else{var nid="m"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+P.writes.length;
-        var nd=Object.assign({client:cl,name:cl,exercice:ex===""?"":String(exN),phase:"En audit",consultant:"",statut:"A lancer",credits:[],assets:"",assetList:[],models:[],segmentation:"Non défini"},patch,{by:me,at:now});
-        MX[nid]=nd;mk[key]=nid;reg(nid);P.writes.push({k:"m",id:nid,doc:nd,isNew:1});add(msh,r._n,lab+(ex?" · "+ex:""),"new","Nouvelle mission");}});}
+        var nd=Object.assign({client:cl,name:cl,exercice:ex,phase:"En audit",consultant:"",statut:"A lancer",credits:[],assets:"",assetList:[],models:[],segmentation:"Non défini"},patch,{by:me,at:now});
+        MX[nid]=nd;mk[key]=nid;reg(nid);var we1={k:"m",id:nid,doc:nd,isNew:1};P.writes.push(we1);mwr[nid]=we1;add(msh,r._n,lab+(ex?" · "+ex:""),"new","Nouvelle mission");}});}
   function findM(name,sheet,n,label){var k=iNz(name),l=mByName[k]||[];if(!k){add(sheet,n,label,"err","Mission manquante");return null;}
     if(!l.length){add(sheet,n,label,"err","Mission « "+name+" » introuvable (à créer d’abord dans l’onglet Missions)");return null;}
     if(l.length>1){add(sheet,n,label,"err","Plusieurs missions pour « "+name+" » (exercices différents) : précise-la dans l’onglet Missions");return null;}return l[0];}
+  /* ---- Actifs IP Box ---- */
+  function touchM(id,doc){doc.by=me;doc.at=now;MX[id]=doc;if(mwr[id])mwr[id].doc=doc;else{mwr[id]={k:"m",id:id,doc:doc};P.writes.push(mwr[id]);}}
+  var ash=sh("Actifs IP Box"),ra=iRows(iSheet(wb,["actifs ip box","actifs"]),["Client","Actif (nom / réf.)"]);
+  if(ra){P.found++;if(ra.missing.length)add(ash,0,"(onglet)","err","Colonne manquante : "+ra.missing.join(", "));
+    var K=function(t){return iNz(ACOLS.filter(function(c){return c[0]===t;})[0][0]);};
+    ra.rows.forEach(function(r){var cl=iStr(r["client"]),nm=iStr(r[K("Actif (nom / réf.)")]),lab=(cl||"?")+" · "+(nm||"(sans nom)"),err=[];
+      if(!cl||!nm){add(ash,r._n,lab,"err",!cl?"Client manquant":"Nom de l’actif manquant");return;}
+      var ex0=iStr(r["exercice"]),ex=iEx(ex0);if(ex===undefined){add(ash,r._n,lab,"err","Exercice invalide « "+ex0+" »");return;}
+      var id=mk[iNz(cl)+"|"+ex];if(!id&&ex===""){var l0=mByName[iNz(cl)]||[];if(l0.length===1)id=l0[0];}
+      if(!id){add(ash,r._n,lab,"err","Mission introuvable (client + exercice) : à créer d’abord dans l’onglet Missions");return;}
+      var pk=function(t,list){var v=iPick(iStr(r[K(t)]),list);if(v===undefined)err.push(t+" inconnu « "+iStr(r[K(t)])+" »");return v;};
+      var ty=pk("Type d’actif PI",TYPES_ACTIF),na=pk("Nature de l’opération",NATURES),rg=pk("Option regroupement",["Oui","Non"]),mo=pk("Modèle d’affaires",MODELES),sg=pk("Méthode de calcul (segmentation)",SEGMENTATIONS),dos=pk("Statut du dossier",DOSSIERS),vs=pk("Statut de validation",VSTAT);
+      var nums={};[["Revenus totaux (€)","revTot"],["Revenus éligibles IP Box (€)","revElig"],["Dépenses totales R&D (€)","depTot"],["Dépenses éligibles - numérateur (€)","depNum"],["Dépenses dénominateur (€)","depDen"]].forEach(function(q){var v=iNum(r[K(q[0])]);if(v!==null&&(isNaN(v)||v<0))err.push(q[0]+" invalide");else if(v!==null)nums[q[1]]=v;});
+      if(err.length){add(ash,r._n,lab,"err",err.join(" ; "));return;}
+      var patch=Object.assign({},nums);if(ty)patch.type=ty;if(na)patch.nature=na;if(rg)patch.regroup=rg;if(mo)patch.model=mo;if(sg)patch.seg=sg;if(dos)patch.dossier=dos;if(vs)patch.vs=vs;var ce=iStr(r[K("Clé / détail de répartition")]),rx=iStr(r[K("Retex")]);if(ce)patch.cle=ce;if(rx)patch.retex=rx;
+      var m=MX[id],L=(m.assetList||[]).slice(),ix=-1;L.forEach(function(a,i){if(ix<0&&iNz(a.name)===iNz(nm))ix=i;});
+      var old=ix>=0?L[ix]:null,base=old||{name:nm,model:"",seg:"Non défini",f:{},vs:"Non évalué",retex:""},na2=Object.assign({},base,patch),d=old?iDiff(old,na2,Object.keys(patch)):[];
+      if(old&&!d.length){add(ash,r._n,lab,"same");return;}
+      if(old)L[ix]=na2;else L.push(na2);
+      var sgl=L.map(function(a){return a.seg;}).filter(function(x,i,t){return x&&x!=="Non défini"&&t.indexOf(x)===i;});
+      var m2=Object.assign({},m,{assetList:L,assets:L.length,models:L.map(function(a){return a.model;}).filter(function(x,i,t){return x&&t.indexOf(x)===i;}),segmentation:sgl.length===0?"Non défini":sgl.length===1?sgl[0]:"Mixte"});touchM(id,m2);
+      add(ash,r._n,lab,old?"upd":"new",old?d.length+" champ(s) : "+d.join(", "):"Nouvel actif sur « "+lbl(m)+(m.exercice?" · "+m.exercice:"")+" »");});}
   /* ---- Staffing détail ---- */
   var ssh=sh("Staffing détail"),rs=iRows(iSheet(wb,["staffing detail","staffing"]),["Mission","Mois","Jours"]);
   if(rs){P.found++;if(rs.missing.length)add(ssh,0,"(onglet)","err","Colonne manquante : "+rs.missing.join(", "));
@@ -1616,6 +1751,11 @@ document.addEventListener("click",function(e){
   else if(a==="rpnext"){RP.i=(RP.i||0)+1;rpSlidesView();}
   else if(a==="savesettings")saveSettingsForm();
   else if(a==="addcons"){syncSD();SD.push({id:"c"+Date.now().toString(36),name:""});renderSettings();var n=modal.querySelector("#sn"+(SD.length-1));if(n)n.focus();}
+  else if(a==="spage"){syncSD();SPAGE=t.dataset.v;renderSettings();}
+  else if(a==="addli"){syncSD();SL[t.dataset.l].push({name:"",orig:null});renderSettings();var ii=modal.querySelectorAll('[data-sl="'+t.dataset.l+'"][data-f="name"]');if(ii.length)ii[ii.length-1].focus();}
+  else if(a==="delli"){syncSD();SL[t.dataset.l].splice(+t.dataset.i,1);renderSettings();}
+  else if(a==="addmeth"){syncSD();SL.meth.push({name:"",orig:null,builtin:null,intro:"",risk:"2",why:""});renderSettings();var nm=modal.querySelectorAll('[data-sl="meth"][data-f="name"]');if(nm.length)nm[nm.length-1].focus();}
+  else if(a==="delmeth"){syncSD();SL.meth.splice(+t.dataset.i,1);renderSettings();}
   else if(a==="delcons"){syncSD();SD.splice(+t.dataset.i,1);renderSettings();}
   else if(a==="delex")deleteExamples(t);
   else if(a==="exportxlsx")exportXlsx();
@@ -1660,7 +1800,7 @@ document.addEventListener("input",function(e){var t=e.target;if(t.dataset&&t.dat
   if(t.dataset&&(t.dataset.k||t.dataset.inl))t.dataset.dirty="1";
   if(t.dataset&&t.dataset.inl&&t.dataset.key==="client"){var vv=t.dataset.inl==="new"?UI.draftRow:(UI.rd&&UI.rd.id===t.dataset.inl?UI.rd.vals:null);if(vv)vv.client=t.value;}
   if(DRAFT&&t.dataset.asset!==undefined&&t.dataset.fkey){var A=DRAFT.assetList[+t.dataset.asset];A.f=A.f||{};A.f[t.dataset.fkey]=t.value;var re=document.getElementById("sres"+t.dataset.asset);if(re)re.innerHTML=segRes(A);return;}
-  if(DRAFT&&t.dataset.asset!==undefined&&t.dataset.key){DRAFT.assetList[+t.dataset.asset][t.dataset.key]=t.value;return;}
+  if(DRAFT&&t.dataset.asset!==undefined&&t.dataset.key){var AA=DRAFT.assetList[+t.dataset.asset];AA[t.dataset.key]=t.value;if(AFIN.indexOf(t.dataset.key)>=0){var nr=document.getElementById("nres"+t.dataset.asset);if(nr)nr.innerHTML=nxRes(AA);calcRes();}return;}
   if(DRAFT&&t.dataset.f){var v=t.value;setAt(t.dataset.f,v);calcRes();}
 });
 document.addEventListener("change",function(e){var t=e.target;if(t.dataset&&t.dataset.rp){rpSet(t);return;}
