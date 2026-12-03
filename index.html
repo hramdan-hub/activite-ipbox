@@ -398,7 +398,7 @@ table.mtab:not(.regt) thead th{position:sticky;top:0;z-index:5;background:var(--
 nav.tabs a svg{color:var(--ti,currentColor)}
 nav.tabs a[aria-current="page"]{background:color-mix(in srgb,var(--ti,var(--a1)) 20%,var(--bg,#0d0d0d));color:var(--ink);border-bottom-color:var(--ti,var(--accent))}
 @media(min-width:701px){nav.tabs a[aria-current="page"]{box-shadow:inset 3px 0 0 var(--ti,var(--accent));color:var(--ink)}nav.tabs a:hover{background:color-mix(in srgb,var(--ti,var(--a1)) 12%,transparent)}}
-.mprj{margin-top:10px}.mprj>b{display:block;font-size:12px;margin-bottom:6px}.fiches summary .pill{margin-left:auto}</style>
+.mfbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 14px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}.mfbar.on{border-color:var(--a1)}.mfbar label{font-size:12px;font-weight:600}.mfbar select{min-width:220px;max-width:100%;color:var(--ink);font-size:13px;padding:5px 8px}.mprj{margin-top:10px}.mprj>b{display:block;font-size:12px;margin-bottom:6px}.fiches summary .pill{margin-left:auto}</style>
 
 <div class="wrap" id="app"></div>
 <div id="modal"></div>
@@ -519,7 +519,7 @@ function store(k,v){try{if(v===undefined)return localStorage.getItem(k);localSto
 
 /* ---------- état ---------- */
 var S={ settings:null, prospects:new Map(), cf:new Map(), missions:new Map(), staffing:new Map(), log:[], names:{}, ready:{} };
-var UI={ collapsed:{}, tab:"synthese", start:store("ipbox.start")||addM(ymOf(new Date()),-2), end:store("ipbox.end")||"", cons:"all", pending:false, mode:store("ipbox.mode")||"gantt", extra:{}, syn:"all", year:new Date().getFullYear(), cff:"En cours", per:store("ipbox.per")==="month"?"month":"year" };
+var UI={ mf:"all", collapsed:{}, tab:"synthese", start:store("ipbox.start")||addM(ymOf(new Date()),-2), end:store("ipbox.end")||"", cons:"all", pending:false, mode:store("ipbox.mode")||"gantt", extra:{}, syn:"all", year:new Date().getFullYear(), cff:"En cours", per:store("ipbox.per")==="month"?"month":"year" };
 var DB=null, USER=null, ME={id:null,name:""}, CAN=false, ONLINE=false;
 
 function cfg(){var s=S.settings||{};return {consultants:(s.consultants&&s.consultants.length?s.consultants:DEFAULTS.consultants),
@@ -608,7 +608,7 @@ function render(){applySeg();applyLists();
   if(editing()&&editing()!==undefined&&document.activeElement.dataset.dirty){UI.pending=true;return;}
   UI.pending=false;normStaff();
   var ae=document.activeElement,fid=ae&&ae.id&&ae.closest&&ae.closest("#app")?ae.id:null;
-  app.innerHTML=head()+tabsHtml()+body();labelTables();
+  app.innerHTML=head()+tabsHtml()+scopedBody();labelTables();
   if(fid){var el=document.getElementById(fid);if(el&&el.focus){el.focus();if(el.select&&el.dataset&&el.dataset.k)el.select();}}
 }
 function labelTables(){
@@ -638,6 +638,21 @@ function deleteExamples(btn){
 var ICONS={report:'<path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 12h6M10 16h6"/>',commerce:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',methodo:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',set:'<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.4-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.2-.8.2-1.2z"/>',synthese:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',staffing:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>',missions:'<path d="M4 7h16M4 12h16M4 17h10"/>',cf:'<path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/>'};
 function ico(k){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(ICONS[k]||'')+'</svg>';}
 function tabsHtml(){return '<nav class="tabs" aria-label="Sections"><div class="brand"><span class="logo"></span>Activité IP Box</div>'+TABS.map(function(t,i){return '<a style="--ti:var(--a'+(i%4+1)+')" href="#'+t[0]+'" data-a="tab" data-v="'+t[0]+'"'+(UI.tab===t[0]?' aria-current="page"':'')+'>'+ico(t[0])+t[1]+'</a>';}).join("")+'<a href="#" role="button" class="tab-report" style="--ti:var(--a2)" data-a="report" title="Générer un rapport complet : Synthèse, Commerce, Suivi CF">'+ico('report')+'Rapport</a><a href="#" role="button" class="tab-theme" style="--ti:var(--a3)" data-a="theme" title="Basculer entre thème sombre et clair">'+ico(curTheme()==="light"?'moon':'sun')+(curTheme()==="light"?'Thème sombre':'Thème clair')+'</a><a href="#" role="button" class="tab-settings" style="--ti:var(--a4)" data-a="settings">'+ico('set')+'Paramètres</a></nav>';}
+function mfBar(){
+  if(UI.mf!=="all"&&!S.missions.has(UI.mf))UI.mf="all";
+  if(UI.tab==="commerce"||!S.missions.size)return "";
+  var ml=missionList();
+  return '<div class="mfbar'+(UI.mf!=="all"?' on':'')+'"><label for="mf-sel">Mission</label><select id="mf-sel" class="gsel" data-mf="1" aria-label="Isoler une mission"><option value="all">Toutes les missions</option>'+ml.map(function(m){return '<option value="'+esc(m.id)+'"'+(m.id===UI.mf?' selected':'')+'>'+esc(lbl(m))+(m.exercice?' · '+esc(m.exercice):'')+'</option>';}).join("")+'</select>'+(UI.mf!=="all"?'<span class="small muted">Les données et la saisie sont limitées à cette mission.</span><button class="btn" data-a="mfclear">Voir toutes les missions</button>':'')+'</div>';}
+function scopedBody(){
+  var bar=mfBar();
+  if(UI.mf==="all"||UI.tab==="commerce")return bar+body();
+  var id=UI.mf,R={m:S.missions,s:S.staffing,c:S.cf};
+  var fm=new Map(),fs=new Map(),fc=new Map();
+  R.m.forEach(function(v,k){if(k===id)fm.set(k,v);});
+  R.s.forEach(function(v,k){if(v&&v.mission===id)fs.set(k,v);});
+  R.c.forEach(function(v,k){if(v&&v.missionId===id)fc.set(k,v);});
+  S.missions=fm;S.staffing=fs;S.cf=fc;
+  try{return bar+body();}finally{S.missions=R.m;S.staffing=R.s;S.cf=R.c;}}
 function body(){return ({synthese:vSynthese,staffing:vStaffing,missions:vMissions,methodo:vMethodo,commerce:vCommerce,cf:vCF})[UI.tab]();}
 function monthOpts(sel){var o="",base=addM(ymOf(new Date()),-24);for(var i=0;i<=72;i++){var y=addM(base,i);o+='<option value="'+y+'"'+(y===sel?' selected':'')+'>'+mLabel(y)+'</option>';}return o;}
 function monthNav(){var e=endMonth(),n=mDiff(UI.start,e)+1;return '<div class="tools"><button class="btn" data-a="mprev" aria-label="Période précédente">←</button>'+
@@ -780,8 +795,6 @@ function gantt(sel,ms,ml,cl){
   function pdc(t,tip){return '<td class="num pd"'+(tip?' title="'+esc(tip)+'"':'')+'>'+(t?jr(t)+' j':'—')+'</td>';}
   var shown={};ml.forEach(function(m){if(sel==="all"){shown[m.id]=1;return;}var inv=m.consultant===sel;S.staffing.forEach(function(x){if(x.mission===m.id&&x.c===sel)inv=true;});if(inv)shown[m.id]=1;});
   var h='<div class="card"><div class="scroll gscroll"><table class="gantt"><thead><tr><th>'+"Mission / phase"+'</th><th class="pd" title="Jours des mois clos, avant le mois en cours">Jours passés</th>'+ms.map(function(y){return '<th class="'+(y===cur?'today':'')+'">'+mLabel(y)+'</th>';}).join("")+'</tr></thead><tbody>';
-  (function(){var tot=0;h+='<tr class="dsum"><td>Total jours'+(sel==="all"?'':' · '+esc(consName(sel)))+'</td>'+pdc(pd(function(x){return shown[x.mission];}))+ms.map(function(ym){var t=0;S.staffing.forEach(function(x){if(x.m===ym&&shown[x.mission]&&S.missions.has(x.mission))t+=+x.days||0;});tot+=t;
-    return '<td class="num'+(ym===cur?' today':'')+'">'+(t?jr(t)+' j':'—')+'</td>';}).join("")+'</tr>';})();
   h+='<tr class="dsum od"><td>Jours ouvrés (hors fériés)</td><td class="pd"></td>'+ms.map(function(ym){var hl=holidaysIn(ym),n=sel==="all"?1:1;
     return '<td class="num'+(ym===cur?' today':'')+'"'+(hl.length?' title="Jours fériés exclus : '+esc(hl.join(" ; "))+'"':'')+'>'+openDays(ym)+' j'+''+'</td>';}).join("")+'</tr>';
   (function(){var oc=!!UI.collapsed.__occ;h+='<tr class="dsum"><td><div class="gh"><button type="button" class="gtog" data-a="gtog" data-id="__occ" aria-expanded="'+(!oc)+'" title="'+(oc?'Afficher':'Masquer')+' les taux d’occupation">'+(oc?'▸':'▾')+'</button><span class="gn">Taux d’occupation</span></div></td><td class="pd"></td>'+ms.map(function(y){return '<td class="'+(y===cur?'today':'')+'"></td>';}).join("")+'</tr>';})();
@@ -827,7 +840,7 @@ function vMissions(){
   h+='<div class="card"><div class="scroll gscroll"><table class="mtab"><thead><tr><th class="left">Client</th><th class="left">Exercice</th><th class="left">Consultant</th><th class="left">Statut</th><th class="left">Phase</th><th class="left">CIR / CII</th><th>Jours</th><th>CA</th><th class="left">Actions</th></tr></thead><tbody>'+
    (UI.draftRow?inlRow("new",UI.draftRow,true):'')+ml.map(function(m){return inlRow(m.id,m,false);}).join("")+'</tbody></table></div></div>';
   return h;}
-function newRow(){if(!guard())return;UI.tab="missions";UI.rd=null;UI.draftRow={client:"",exercice:"",phase:"En audit",consultant:"",statut:"A lancer",credits:[]};render();setTimeout(function(){var e=document.getElementById("i-new-client");if(e)e.focus();},0);}
+function newRow(){if(!guard())return;UI.mf="all";UI.tab="missions";UI.rd=null;UI.draftRow={client:"",exercice:"",phase:"En audit",consultant:"",statut:"A lancer",credits:[]};render();setTimeout(function(){var e=document.getElementById("i-new-client");if(e)e.focus();},0);}
 function editRow(id){if(!guard())return;var m=S.missions.get(id);if(!m)return;UI.draftRow=null;UI.rd={id:id,vals:rowVals(m)};render();setTimeout(function(){var e=document.getElementById("i-"+id+"-client");if(e){e.focus();try{e.select();}catch(x){}}},0);}
 function creditsApply(arr,name,on){var r=(arr||[]).filter(function(x){return x!==name;});if(on){if(name==="Aucun")r=["Aucun"];else{r=r.filter(function(x){return x!=="Aucun";});r.push(name);}}return CREDITS.filter(function(x){return r.indexOf(x)>=0;});}
 function inlSync(id,arr){CREDITS.forEach(function(x){var b=document.getElementById("i-"+id+"-c-"+x);if(b)b.checked=arr.indexOf(x)>=0;});}
@@ -1727,6 +1740,7 @@ document.addEventListener("click",function(e){
   else if(a==="palette"){setPalette(t.dataset.v);modal.querySelectorAll(".pal").forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.v===t.dataset.v));});}
   else if(a==="per"){UI.per=t.dataset.v==="month"?"month":"year";store("ipbox.per",UI.per);render();}
   else if(a==="syn"){UI.syn=t.dataset.v;render();}
+  else if(a==="mfclear"){UI.mf="all";render();}
   else if(a==="mode"){UI.mode=t.dataset.v;store("ipbox.mode",UI.mode);render();}
   else if(a==="newmission"||a==="newrow")newRow();
   else if(a==="cancelnew"){UI.draftRow=null;render();}
@@ -1803,7 +1817,7 @@ document.addEventListener("input",function(e){var t=e.target;if(t.dataset&&t.dat
   if(DRAFT&&t.dataset.asset!==undefined&&t.dataset.key){var AA=DRAFT.assetList[+t.dataset.asset];AA[t.dataset.key]=t.value;if(AFIN.indexOf(t.dataset.key)>=0){var nr=document.getElementById("nres"+t.dataset.asset);if(nr)nr.innerHTML=nxRes(AA);calcRes();}return;}
   if(DRAFT&&t.dataset.f){var v=t.value;setAt(t.dataset.f,v);calcRes();}
 });
-document.addEventListener("change",function(e){var t=e.target;if(t.dataset&&t.dataset.rp){rpSet(t);return;}
+document.addEventListener("change",function(e){var t=e.target;if(t.dataset&&t.dataset.mf){UI.mf=t.value||"all";render();return;}if(t.dataset&&t.dataset.rp){rpSet(t);return;}
   if(t.dataset&&t.dataset.inl){inlChange(t);delete t.dataset.dirty;return;}
   if(t.dataset&&t.dataset.p){var v=t.value;if(t.dataset.p==="start"){var e0=endMonth(),span=mDiff(UI.start,e0);UI.start=v;if(UI.end||e0<v)UI.end=e0<v?addM(v,Math.max(span,0)):e0;}else{UI.end=v;if(v<UI.start)UI.start=v;}
     store("ipbox.start",UI.start);store("ipbox.end",UI.end||"");render();return;}
