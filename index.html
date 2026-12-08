@@ -507,6 +507,51 @@ table.gantt tr.dsum td.gstk{background-color:var(--soft)}
 table.gantt td.gstk.today{background-color:color-mix(in srgb,var(--a1) 14%,var(--surface))}
 table.gantt td.gstk:first-child{z-index:6}
 table.gantt td.gstk-last{box-shadow:0 2px 0 var(--line),0 6px 10px -6px rgba(0,0,0,.5)}
+
+.mdtop{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:10px 0 14px}.mdtop>div,.mdk>div{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--soft)}
+.mdtop span,.mdk span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}.mdtop b{font-size:18px}.mdk b{font-size:15px}
+.mdph{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}.mdh{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+.mdk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.mdbar{height:6px;border-radius:4px;background:var(--line);margin:10px 0 8px;overflow:hidden}.mdbar i{display:block;height:100%;background:var(--accent)}
+.mdchips{display:flex;flex-wrap:wrap;gap:6px}.mdchip{font-size:12px;padding:3px 8px;border-radius:999px;border:1px solid var(--line)}.mdchip.past{background:var(--soft)}.mdchip.now{border-color:var(--accent);font-weight:600}.mdchip.fut{border-style:dashed;color:var(--muted)}
+.mdwho{margin-top:6px}.mdfoot{margin-top:12px;display:flex;justify-content:flex-end}
+@media(max-width:700px){.mdk{grid-template-columns:repeat(2,minmax(0,1fr))}.mdfoot .btn{width:100%;padding:12px}}
+
+/* --- Mobile : staffing ergonomique --- */
+@media(max-width:700px){
+  .card:has(.gscroll){padding:0;border-radius:14px;overflow:hidden}
+  .gscroll{max-height:calc(100vh - 170px);-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  table.gantt th.pd,table.gantt td.pd{display:none}
+  table.gantt td:first-child,table.gantt th:first-child{width:122px!important;min-width:122px!important;max-width:122px!important;padding:6px 6px!important;font-size:12px;line-height:1.25;white-space:normal}
+  table.gantt td.gc,table.gantt thead th:not(:first-child){min-width:58px!important;width:58px}
+  table.gantt .gh{flex-wrap:wrap;gap:3px 5px}
+  table.gantt .gh .gn{flex:1 1 70px;min-width:0;font-size:12px}
+  table.gantt .gsub{margin-top:2px}
+  table.gantt .gmsel,table.gantt select.pill{max-width:100%;font-size:12px!important;padding:3px 6px;min-height:30px}
+  table.gantt tr:not(.dsum) td.gc .gcell{min-height:40px}
+  table.gantt .gcell input{min-height:36px;font-size:16px!important;width:100%}
+  table.gantt tr.dsum td:first-child{font-size:11px}
+  nav.tabs{overflow-x:auto;scrollbar-width:none;justify-content:flex-start}
+  nav.tabs::-webkit-scrollbar{display:none}
+  nav.tabs a{flex:0 0 auto!important;min-width:68px;padding:12px 8px 11px!important}
+}
+
+@media(max-width:700px){
+  table.gantt tbody tr:not(.grp):not(:has(.gh)) td:first-child{font-size:11px!important;padding:3px 6px!important}
+  table.gantt tr.dsum td{padding:3px 2px!important}
+  table.gantt tr.dsum.od td:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .fill{min-width:40px!important;padding:2px 3px!important;font-size:11px!important}
+}
+
+table.gantt td.gstk{box-shadow:0 1px 0 0 var(--surface)}table.gantt tr.dsum td.gstk{box-shadow:0 1px 0 0 var(--soft)}
+table.gantt td.gstk-last{box-shadow:0 2px 0 var(--line),0 6px 10px -6px rgba(0,0,0,.5)}
+
+table.gantt td.gstk{box-shadow:0 -2px 0 0 var(--surface),0 1px 0 0 var(--surface)}table.gantt tr.dsum td.gstk{box-shadow:0 -2px 0 0 var(--soft),0 1px 0 0 var(--soft)}
+table.gantt td.gstk-last{box-shadow:0 -2px 0 0 var(--surface),0 2px 0 var(--line),0 6px 10px -6px rgba(0,0,0,.5)}
+
+table.gantt td.gstk{background-color:var(--surface)!important}table.gantt tr.dsum td.gstk{background-color:var(--soft)!important}
+table.gantt td.gstk.today{background-color:color-mix(in srgb,var(--a1) 14%,var(--surface))!important}
+
+table.gantt{border-collapse:separate;border-spacing:0}
 </style>
 
 <div class="wrap" id="app"></div>
@@ -737,11 +782,29 @@ function playEnter(){
 (function(){var mo=document.getElementById("modal");if(!mo||!window.MutationObserver)return;var open=false;
   new MutationObserver(function(){var has=!!mo.firstElementChild;if(has&&!open){var o=mo.querySelector(".overlay");if(o)o.classList.add("in");}open=has;}).observe(mo,{childList:true});})();
 /* Gantt : les lignes de taux d'occupation restent visibles pendant le défilement */
-function gStick(){var t=document.querySelector("table.gantt");if(!t||!t.tBodies[0])return;var sc=t.closest(".gscroll"),y=t.tHead?t.tHead.getBoundingClientRect().height:0,lim=(sc?sc.clientHeight:600)*0.5,rows=t.tBodies[0].rows,last=null;
+function gStick(){var t=document.querySelector("table.gantt");if(!t||!t.tBodies[0])return;var sc=t.closest(".gscroll"),y=t.tHead?t.tHead.getBoundingClientRect().height:0,lim=(sc?sc.clientHeight:600)*(window.innerWidth<=700?0.38:0.5),rows=t.tBodies[0].rows,last=null;
   for(var i=0;i<rows.length;i++){var r=rows[i];if(r.classList.contains("grp"))break;var h=r.getBoundingClientRect().height;if(y+h>lim)break;
-    for(var c=0;c<r.cells.length;c++){var td=r.cells[c];td.classList.add("gstk");td.classList.remove("gstk-last");td.style.top=(y-(last?0:1)).toFixed(2)+"px";}y+=h;last=r;}
+    for(var c=0;c<r.cells.length;c++){var td=r.cells[c];td.classList.add("gstk");td.classList.remove("gstk-last");td.style.top=(y-(last?0.5:1)).toFixed(2)+"px";}y+=h;last=r;}
   if(last)for(var k=0;k<last.cells.length;k++)last.cells[k].classList.add("gstk-last");}
 window.addEventListener("resize",function(){var t=document.querySelector("table.gantt");if(t){t.querySelectorAll("td.gstk").forEach(function(x){x.classList.remove("gstk","gstk-last");x.style.top="";});gStick();}});
+
+/* --- Détail d'une mission : jours passés / ce mois / prévus, par phase --- */
+function openMDays(id){var m=S.missions.get(id);if(!m)return;var cur=ymOf(new Date()),E=phEff(m,cur),tot={p:0,c:0,f:0},rows="",months={};
+  S.staffing.forEach(function(x){if(x.mission===id){months[x.m]=1;}});
+  PHST.forEach(function(ph,i){var p=0,c=0,f=0,byM={},byC={};
+    S.staffing.forEach(function(x){if(x.mission!==id||dph(x)!==ph[1])return;var d=+x.days||0;if(d<=0)return;byM[x.m]=(byM[x.m]||0)+d;byC[x.c]=(byC[x.c]||0)+d;if(x.m<cur)p+=d;else if(x.m===cur)c+=d;else f+=d;});
+    var t=p+c+f,pc=t?Math.round(p/t*100):0;tot.p+=p;tot.c+=c;tot.f+=f;
+    var chips=Object.keys(byM).sort().map(function(ym){return '<span class="mdchip '+(ym<cur?'past':ym===cur?'now':'fut')+'" title="'+esc(mLabel(ym))+'"><b>'+esc(mLabel(ym))+'</b> '+jr(byM[ym])+' j</span>';}).join("");
+    var who=Object.keys(byC).map(function(c){var cc=S.consultants&&S.consultants.get?S.consultants.get(c):null,nm=cc?cc.name:((cons().filter(function(z){return z.id===c;})[0]||{}).name||"?");return esc(nm)+' '+jr(byC[c])+' j';}).join(" · ");
+    rows+='<div class="mdph"><div class="mdh"><span class="sw" style="background:var(--s'+(i%3+1)+')"></span><b>'+esc(ph[1])+'</b><span class="pill '+PHSCLS[E[i].st]+'">'+esc(E[i].st)+'</span></div>'+
+      '<div class="mdk"><div><span>Passés</span><b class="num">'+jr(p)+' j</b></div><div><span>Ce mois</span><b class="num">'+jr(c)+' j</b></div><div><span>Prévus</span><b class="num">'+jr(f)+' j</b></div><div><span>Total</span><b class="num">'+jr(t)+' j</b></div></div>'+
+      '<div class="mdbar" title="'+pc+' % des jours déjà consommés"><i style="width:'+pc+'%"></i></div>'+
+      (chips?'<div class="mdchips">'+chips+'</div>':'<div class="muted small">Aucun jour saisi dans le staffing.</div>')+(who?'<div class="small muted mdwho">'+who+'</div>':'')+'</div>';});
+  var T=tot.p+tot.c+tot.f,sold=+m.soldDays||0;
+  modal.innerHTML='<div class="overlay" data-a="closeov"><div class="panel big" role="dialog" aria-modal="true" aria-label="Jours de la mission">'+
+   '<div class="hd"><h2>'+esc(lbl(m))+(m.exercice?' · '+esc(m.exercice):'')+'</h2><button class="btn" data-a="close">Fermer</button></div>'+
+   '<div class="mdtop"><div><span>Jours passés</span><b class="num">'+jr(tot.p)+' j</b></div><div><span>Ce mois</span><b class="num">'+jr(tot.c)+' j</b></div><div><span>Prévus</span><b class="num">'+jr(tot.f)+' j</b></div><div><span>Total staffé</span><b class="num">'+jr(T)+' j</b></div>'+(sold?'<div><span>Vendus</span><b class="num">'+jr(sold)+' j</b></div>':'')+'</div>'+
+   rows+'<div class="mdfoot"><button class="btn primary" data-a="open" data-id="'+esc(id)+'">Ouvrir la fiche mission</button></div></div></div>';}
 function labelTables(){
   app.querySelectorAll("table").forEach(function(t){
     if(t.classList.contains("gantt")||UI.tab==="staffing")return;t.classList.add("stack");
@@ -1045,7 +1108,7 @@ function gantt(sel,ms,ml,cl){
       return '<td class="'+(ym===cur?'today':'')+'" style="text-align:center;padding:4px"><span class="fill num '+fillClass(t/o)+'" title="'+jr(t)+' j sur '+o+' j ouvrés">'+pct(t/o)+'</span></td>';}).join("")+'</tr>';});
   ml.forEach(function(m){
     if(!shown[m.id])return;
-    h+='<tr class="grp"><td><div class="gh"><button type="button" class="gtog" data-a="gtog" data-id="'+esc(m.id)+'" aria-expanded="'+(UI.collapsed[m.id]?'false':'true')+'" title="'+(UI.collapsed[m.id]?'Afficher':'Masquer')+' les phases">'+(UI.collapsed[m.id]?'▸':'▾')+'</button><button type="button" class="gn gnl" data-a="open" data-id="'+esc(m.id)+'" title="Ouvrir la mission : détails, actifs, segmentation…">'+esc(lbl(m))+(m.exercice?'<span class="ex"> · '+esc(m.exercice)+'</span>':'')+'</button>'+(m.consultant?'':'<span class="pill warn" title="Assigne un consultant dans la vue Missions pour pouvoir saisir des jours">consultant ?</span>')+gSub(m,cur)+'</div></td>'+pdc(pd(function(x){return x.mission===m.id;}),"Jours passés sur la mission (mois clos)");
+    h+='<tr class="grp"><td><div class="gh"><button type="button" class="gtog" data-a="gtog" data-id="'+esc(m.id)+'" aria-expanded="'+(UI.collapsed[m.id]?'false':'true')+'" title="'+(UI.collapsed[m.id]?'Afficher':'Masquer')+' les phases">'+(UI.collapsed[m.id]?'▸':'▾')+'</button><button type="button" class="gn gnl" data-a="mdays" data-id="'+esc(m.id)+'" title="Voir les jours passés et prévus par phase">'+esc(lbl(m))+(m.exercice?'<span class="ex"> · '+esc(m.exercice)+'</span>':'')+'</button>'+(m.consultant?'':'<span class="pill warn" title="Assigne un consultant dans la vue Missions pour pouvoir saisir des jours">consultant ?</span>')+gSub(m,cur)+'</div></td>'+pdc(pd(function(x){return x.mission===m.id;}),"Jours passés sur la mission (mois clos)");
     ms.forEach(function(ym){var t=0;S.staffing.forEach(function(x){if(x.mission===m.id&&x.m===ym)t+=+x.days||0;});
       h+='<td class="gc'+(ym===cur?' today':'')+(mOut(m,ym)?' off':'')+'"><div class="gcell sum'+(t?' has':'')+'"><span class="gb"></span><span class="gl num">'+(t?jr(t)+' j':'')+'</span></div></td>';});
     h+='</tr>';
@@ -2200,6 +2263,7 @@ document.addEventListener("click",function(e){
   else if(a==="editrow")editRow(t.dataset.id);
   else if(a==="cancelrow"){UI.rd=null;render();}
   else if(a==="okrow")saveRow(t.dataset.id);
+  else if(a==="mdays")openMDays(t.dataset.id);
   else if(a==="open")openMission(t.dataset.id,t.dataset.focus==="ip");
   else if(a==="savemission")saveMission();
   else if(a==="mtpl")missionTplDownload();
