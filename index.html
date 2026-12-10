@@ -1629,14 +1629,21 @@ function xlBuild(){var X=new window.ExcelJS.Workbook(),NAVY="FF374151",GOLD="FF9
   var docs=Array.from(S.staffing.values()).filter(function(s){return S.missions.has(s.mission);}).sort(function(a,b){return a.m<b.m?-1:a.m>b.m?1:lbl(S.missions.get(a.mission)).localeCompare(lbl(S.missions.get(b.mission)),"fr");});
   var w2=sheet("Staffing détail",[["Mission",30],["Consultant",18],["Phase",14],["Mois",11,"mmm yyyy"],["Jours",9,DAYS],["TJM",10,EUR],["CA",13,EUR],["Modifié par",18],["Modifié le",18,"dd/mm/yyyy hh:mm"]],docs.map(function(s,i){var m=S.missions.get(s.mission),tj=tjmFor(m,s.c);return [lbl(m),consName(s.c),dph(s),mo(s.m),+s.days||0,tj||null,{formula:"E"+(i+2)+"*F"+(i+2),result:(+s.days||0)*tj},who(s.by),s.at?loc(s.at):null];}),{freezeCols:1});totalRow(w2,docs.length,1,[5,7]);
   /* Staffing mensuel (matrice) */
-  var mons=docs.map(function(s){return s.m;}).filter(function(v,i,a){return a.indexOf(v)===i;}).sort();if(!mons.length)mons=yearMonths(UI.year);
-  else{var a0=mons[0],a1=mons[mons.length-1],all=[],c=a0;while(c<=a1){all.push(c);c=addM(c,1);}mons=all;}
-  var keys={},ks=[];docs.forEach(function(s){var k=s.mission+"|"+dph(s);if(!keys[k]){keys[k]={m:s.mission,p:dph(s),v:{}};ks.push(keys[k]);}keys[k].v[s.m]=(keys[k].v[s.m]||0)+(+s.days||0);});
-  ks.sort(function(a,b){return lbl(S.missions.get(a.m)).localeCompare(lbl(S.missions.get(b.m)),"fr")||PHST.map(function(p){return p[1];}).indexOf(a.p)-PHST.map(function(p){return p[1];}).indexOf(b.p);});
-  var cols3=[["Mission",30],["Phase",14]].concat(mons.map(function(y){return [mLabel(y),9,DAYS];})).concat([["Total",10,DAYS]]);
-  var w3=sheet("Staffing mensuel",cols3,ks.map(function(k,i){var r=[lbl(S.missions.get(k.m)),k.p].concat(mons.map(function(y){return k.v[y]||null;}));var f=ws3L(3)+(i+2)+":"+ws3L(2+mons.length)+(i+2);r.push({formula:"SUM("+f+")"});return r;}),{freezeCols:2});
+  var mons=docs.map(function(s){return s.m;});
+  ml.forEach(function(m){if(m.dateDebut)mons.push(String(m.dateDebut).slice(0,7));if(m.dateFin)mons.push(String(m.dateFin).slice(0,7));});
+  mons=mons.filter(function(v){return /^\d{4}-\d{2}$/.test(v);}).sort();
+  if(!mons.length)mons=yearMonths(UI.year);
+  else{var a0=mons[0],a1=mons[mons.length-1],all=[],c=a0;while(c<=a1||all.length<12){all.push(c);c=addM(c,1);}mons=all;}
+  var keys={},ks=[],PN=PHST.map(function(p){return p[1];});
+  /* toutes les missions x toutes les phases, même sans jours saisis */
+  ml.forEach(function(m){PN.forEach(function(pn){var k=m.id+"|"+pn;keys[k]={m:m.id,p:pn,v:{}};ks.push(keys[k]);});});
+  docs.forEach(function(s){var k=s.mission+"|"+dph(s);if(!keys[k]){keys[k]={m:s.mission,p:dph(s),v:{}};ks.push(keys[k]);}keys[k].v[s.m]=(keys[k].v[s.m]||0)+(+s.days||0);});
+  ks.sort(function(a,b){var ma=S.missions.get(a.m),mb=S.missions.get(b.m);return lbl(ma).localeCompare(lbl(mb),"fr")||String(ma.exercice||"").localeCompare(String(mb.exercice||""))||a.m.localeCompare(b.m)||PN.indexOf(a.p)-PN.indexOf(b.p);});
+  var F0=5,cols3=[["Mission",30],["Phase",14],["Exercice",10],["Consultant",18]].concat(mons.map(function(y){return [mLabel(y),9,DAYS];})).concat([["Total",10,DAYS]]);
+  var w3=sheet("Staffing mensuel",cols3,ks.map(function(k,i){var m=S.missions.get(k.m),r=[lbl(m),k.p,/^\d{4}$/.test(String(m.exercice||""))?+m.exercice:(m.exercice||null),m.consultant?consName(m.consultant):""].concat(mons.map(function(y){return k.v[y]||null;}));var f=ws3L(F0)+(i+2)+":"+ws3L(F0-1+mons.length)+(i+2);r.push({formula:"SUM("+f+")"});return r;}),{freezeCols:2});
+  mons.forEach(function(y,i){var c=w3.getRow(1).getCell(F0+i);c.value=mo(y);c.numFmt="mmm yy";});
   function ws3L(n){return w3&&w3.getColumn?w3.getColumn(n).letter:colL(n);}
-  var tr=w3.addRow([]);tr.getCell(1).value="Total jours";mons.forEach(function(y,i){var L=w3.getColumn(3+i).letter;tr.getCell(3+i).value={formula:"SUM("+L+"2:"+L+(1+ks.length)+")"};tr.getCell(3+i).numFmt=DAYS;});var LT=w3.getColumn(3+mons.length).letter;tr.getCell(3+mons.length).value={formula:"SUM("+LT+"2:"+LT+(1+ks.length)+")"};tr.getCell(3+mons.length).numFmt=DAYS;tr.eachCell({includeEmpty:true},function(c){c.font={bold:true};c.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFF6F7FB"}};});
+  var tr=w3.addRow([]);tr.getCell(1).value="Total jours";mons.forEach(function(y,i){var L=w3.getColumn(F0+i).letter;tr.getCell(F0+i).value={formula:"SUM("+L+"2:"+L+(1+ks.length)+")"};tr.getCell(F0+i).numFmt=DAYS;});var LT=w3.getColumn(F0+mons.length).letter;tr.getCell(F0+mons.length).value={formula:"SUM("+LT+"2:"+LT+(1+ks.length)+")"};tr.getCell(F0+mons.length).numFmt=DAYS;tr.eachCell({includeEmpty:true},function(c){c.font={bold:true};c.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFF6F7FB"}};});
   /* Actifs */
   var ar=mRows();var wa=sheet("Actifs",ACOLS.concat([["Niveau de risque",16]]),ar.map(function(x,i){var a=x.a,r=assetCalc(a),n=i+2,F=aFormulas(n),v=function(k){return a[k]===""||a[k]==null?null:+a[k];},fv=function(k,val){return val==null?"":val;};
     var row=[lbl(x.m),/^\d{4}$/.test(String(x.m.exercice||""))?+x.m.exercice:(x.m.exercice||null),a.name||"Actif "+(x.i+1),a.type||"",a.nature||"",a.regroup||"",a.model||"",a.seg||"Non défini",a.cle||"",a.dossier||"",a.vs||"Non évalué",a.retex||"",v("revTot"),v("revElig"),v("depTot"),v("depNum"),v("depDen")];
@@ -1779,15 +1786,21 @@ function iPlan(wb){
       add(ash,r._n,lab,old?"upd":"new",old?d.length+" champ(s) : "+d.join(", "):"Nouvel actif sur « "+lbl(m)+(m.exercice?" · "+m.exercice:"")+" »");});}
   /* ---- Staffing détail ---- */
   var ssh=sh("Staffing détail"),rs=iRows(iSheet(wb,["staffing detail","staffing"]),["Mission","Mois","Jours"]);
+  /* matrice « Staffing mensuel » : une ligne = mission + phase, une colonne par mois (en-tête = date) ; le détail prime en cas de doublon */
+  var wsx=iSheet(wb,["staffing mensuel"]),mxr=[];
+  if(wsx){var hx={},mcol=[];wsx.getRow(1).eachCell({includeEmpty:false},function(c,i){var v=iCv(c),k=iNz(v);if(k==="mission"||k==="phase"||k==="exercice"||k==="consultant"){hx[k]=i;return;}var ym=(v instanceof Date||/^\d{4}-\d{2}/.test(String(v)))?iMonth(v):"";if(ym)mcol.push([i,ym]);});
+    if(hx.mission&&hx.phase&&mcol.length){wsx.eachRow({includeEmpty:false},function(r,n){if(n===1)return;var mn=iStr(iCv(r.getCell(hx.mission)));if(!mn||iNz(mn).indexOf("total")===0)return;
+      mcol.forEach(function(mc){var v=iCv(r.getCell(mc[0]));if(v===""||v==null)return;var q=mc[1].split("-");mxr.push({_n:n,_mx:1,"mission":mn,"exercice":hx.exercice?iStr(iCv(r.getCell(hx.exercice))):"","phase":iStr(iCv(r.getCell(hx.phase))),"consultant":hx.consultant?iStr(iCv(r.getCell(hx.consultant))):"","mois":new Date(Date.UTC(+q[0],+q[1]-1,1)),"jours":v});});});}}
+  if(mxr.length){if(!rs)rs={missing:[],rows:[]};rs.rows=rs.rows.concat(mxr);}
   if(rs){P.found++;if(rs.missing.length)add(ssh,0,"(onglet)","err","Colonne manquante : "+rs.missing.join(", "));
-    var seen={};rs.rows.forEach(function(r){var mn=iStr(r["mission"]),lab=mn+" · "+iStr(r["phase"]||r["consultant"]);var mid=findM(mn,ssh,r._n,lab);if(!mid)return;var m=MX[mid],err=[];
+    var seen={};rs.rows.forEach(function(r){var mn=iStr(r["mission"]),lab=mn+" · "+iStr(r["phase"]||r["consultant"]);var mid=(r._mx&&r["exercice"]!==""?mk[iNz(mn)+"|"+iStr(r["exercice"])]:null)||findM(mn,ssh,r._n,lab);if(!mid)return;var m=MX[mid],err=[];
       var ym=iMonth(r["mois"]);if(!ym)err.push("Mois invalide ou vide");var dN=iNum(r["jours"]);if(dN===null||isNaN(dN)||dN<0)err.push("Jours invalides");else if(dN>31)err.push("Jours > 31");
       var phr=iStr(r["phase"]),ph=null,cid=iConsId(iStr(r["consultant"]));if(cid===undefined)err.push("Consultant inconnu « "+iStr(r["consultant"])+" »");
       if(phr){var pp=PHST.filter(function(p){return iNz(p[1])===iNz(phr);})[0];if(!pp)err.push("Phase inconnue « "+phr+" »");else ph=pp;}
       if(err.length){add(ssh,r._n,lab,"err",err.join(" ; "));return;}
       var cc,cell;if(ph){cc=m.consultant||cid||"";if(!cc){add(ssh,r._n,lab,"err","Aucun consultant sur la mission");return;}cell=ph[0];}else{if(!cid){add(ssh,r._n,lab,"err","Phase ou consultant requis");return;}cc=cid;cell=cid;}
       var v=Math.min(31,Math.round(dN*2)/2),key=skey(mid,cell,ym),lab2=lbl(m)+" · "+(ph?ph[1]:consName(cc))+" · "+mLong(ym);
-      if(seen[key]){add(ssh,r._n,lab2,"err","Doublon dans le fichier (même mission, phase et mois)");return;}seen[key]=1;
+      if(seen[key]){if(!r._mx)add(ssh,r._n,lab2,"err","Doublon dans le fichier (même mission, phase et mois)");return;}seen[key]=1;
       if(v===0){add(ssh,r._n,lab2,"same","0 jour : ignoré (l’import ne supprime rien)");return;}
       var ex=S.missions.has(mid)?cellDocs(mid,cell,ym):[],cur=ex.reduce(function(a,e){return a+(+e[1].days||0);},0);
       if(ex.length&&cur===v){add(ssh,r._n,lab2,"same");return;}
