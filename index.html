@@ -572,6 +572,11 @@ table.gantt{border-collapse:separate;border-spacing:0}
   nav.tabs a[aria-current="page"] svg{color:var(--tk,#fff)!important;stroke:var(--tk,#fff)!important}
 }
 @media(max-width:700px){nav.tabs a[aria-current="page"]{color:var(--ti,var(--accent))!important;border-top-color:var(--ti,var(--accent))!important;font-weight:700}nav.tabs a[aria-current="page"] svg{color:var(--ti,var(--accent))!important;stroke:var(--ti,var(--accent))!important}}
+
+table.gantt{width:100%}
+table.gantt .pd.pt{border-right:1px solid var(--soft)}
+table.gantt td.pt{color:var(--muted);font-weight:600}
+table.gantt td.gc,table.gantt thead th:not(:first-child):not(.pd){width:auto}
 </style>
 
 <div class="wrap" id="app"></div>
@@ -1118,23 +1123,25 @@ function gcell(m,c,ci,ym,i,ms,cur){
 function gantt(sel,ms,ml,cl){
   var cur=ymOf(new Date()),rowsCl=sel==="all"?cl:cl.filter(function(c){return c.id===sel;});
   function pd(f){var t=0;S.staffing.forEach(function(x){if(x.m<cur&&S.missions.has(x.mission)&&f(x))t+=+x.days||0;});return t;}
+  function pt(f){var t=0;S.staffing.forEach(function(x){if(S.missions.has(x.mission)&&f(x))t+=+x.days||0;});return t;}
+  function ptc(t,tip){return '<td class="num pd pt"'+(tip?' title="'+esc(tip)+'"':'')+'>'+(t?jr(t)+' j':'—')+'</td>';}
   function pdc(t,tip){return '<td class="num pd"'+(tip?' title="'+esc(tip)+'"':'')+'>'+(t?jr(t)+' j':'—')+'</td>';}
   var shown={};ml.forEach(function(m){if(sel==="all"){shown[m.id]=1;return;}var inv=m.consultant===sel;S.staffing.forEach(function(x){if(x.mission===m.id&&x.c===sel)inv=true;});if(inv)shown[m.id]=1;});
-  var h='<div class="card"><div class="scroll gscroll"><table class="gantt"><thead><tr><th>'+"Mission / phase"+'</th><th class="pd" title="Jours des mois clos, avant le mois en cours">Jours passés</th>'+ms.map(function(y){return '<th class="'+(y===cur?'today':'')+'">'+mLabel(y)+'</th>';}).join("")+'</tr></thead><tbody>';
-  h+='<tr class="dsum od"><td>Jours ouvrés (hors fériés)</td><td class="pd"></td>'+ms.map(function(ym){var hl=holidaysIn(ym),n=sel==="all"?1:1;
+  var h='<div class="card"><div class="scroll gscroll"><table class="gantt"><thead><tr><th>'+"Mission / phase"+'</th><th class="pd pt" title="Total des jours staffés (passés et à venir, toutes périodes)">Jours prévus</th><th class="pd" title="Jours des mois clos, avant le mois en cours">Jours passés</th>'+ms.map(function(y){return '<th class="'+(y===cur?'today':'')+'">'+mLabel(y)+'</th>';}).join("")+'</tr></thead><tbody>';
+  h+='<tr class="dsum od"><td>Jours ouvrés (hors fériés)</td><td class="pd pt"></td><td class="pd"></td>'+ms.map(function(ym){var hl=holidaysIn(ym),n=sel==="all"?1:1;
     return '<td class="num'+(ym===cur?' today':'')+'"'+(hl.length?' title="Jours fériés exclus : '+esc(hl.join(" ; "))+'"':'')+'>'+openDays(ym)+' j'+''+'</td>';}).join("")+'</tr>';
-  (function(){var oc=!!UI.collapsed.__occ;h+='<tr class="dsum"><td><div class="gh"><button type="button" class="gtog" data-a="gtog" data-id="__occ" aria-expanded="'+(!oc)+'" title="'+(oc?'Afficher':'Masquer')+' les taux d’occupation">'+(oc?'▸':'▾')+'</button><span class="gn">Taux d’occupation</span></div></td><td class="pd"></td>'+ms.map(function(y){return '<td class="'+(y===cur?'today':'')+'"></td>';}).join("")+'</tr>';})();
+  (function(){var oc=!!UI.collapsed.__occ;h+='<tr class="dsum"><td><div class="gh"><button type="button" class="gtog" data-a="gtog" data-id="__occ" aria-expanded="'+(!oc)+'" title="'+(oc?'Afficher':'Masquer')+' les taux d’occupation">'+(oc?'▸':'▾')+'</button><span class="gn">Taux d’occupation</span></div></td><td class="pd pt"></td><td class="pd"></td>'+ms.map(function(y){return '<td class="'+(y===cur?'today':'')+'"></td>';}).join("")+'</tr>';})();
   if(!UI.collapsed.__occ)  rowsCl.forEach(function(c){var ci=cl.indexOf(c);
-    h+='<tr class="'+(c===rowsCl[0]?'tot':'')+'"><td>Taux d’occupation · '+esc(c.name)+'</td><td class="pd"></td>'+ms.map(function(ym){var t=0;S.staffing.forEach(function(x){if(x.m===ym&&x.c===c.id&&S.missions.has(x.mission))t+=+x.days||0;});var o=openDays(ym);
+    h+='<tr class="'+(c===rowsCl[0]?'tot':'')+'"><td>Taux d’occupation · '+esc(c.name)+'</td><td class="pd pt"></td><td class="pd"></td>'+ms.map(function(ym){var t=0;S.staffing.forEach(function(x){if(x.m===ym&&x.c===c.id&&S.missions.has(x.mission))t+=+x.days||0;});var o=openDays(ym);
       return '<td class="'+(ym===cur?'today':'')+'" style="text-align:center;padding:4px"><span class="fill num '+fillClass(t/o)+'" title="'+jr(t)+' j sur '+o+' j ouvrés">'+pct(t/o)+'</span></td>';}).join("")+'</tr>';});
   ml.forEach(function(m){
     if(!shown[m.id])return;
-    h+='<tr class="grp"><td><div class="gh"><button type="button" class="gtog" data-a="gtog" data-id="'+esc(m.id)+'" aria-expanded="'+(UI.collapsed[m.id]?'false':'true')+'" title="'+(UI.collapsed[m.id]?'Afficher':'Masquer')+' les phases">'+(UI.collapsed[m.id]?'▸':'▾')+'</button><button type="button" class="gn gnl" data-a="mdays" data-id="'+esc(m.id)+'" title="Voir les jours passés et prévus par phase">'+esc(lbl(m))+(m.exercice?'<span class="ex"> · '+esc(m.exercice)+'</span>':'')+'</button>'+(m.consultant?'':'<span class="pill warn" title="Assigne un consultant dans la vue Missions pour pouvoir saisir des jours">consultant ?</span>')+gSub(m,cur)+'</div></td>'+pdc(pd(function(x){return x.mission===m.id;}),"Jours passés sur la mission (mois clos)");
+    h+='<tr class="grp"><td><div class="gh"><button type="button" class="gtog" data-a="gtog" data-id="'+esc(m.id)+'" aria-expanded="'+(UI.collapsed[m.id]?'false':'true')+'" title="'+(UI.collapsed[m.id]?'Afficher':'Masquer')+' les phases">'+(UI.collapsed[m.id]?'▸':'▾')+'</button><button type="button" class="gn gnl" data-a="mdays" data-id="'+esc(m.id)+'" title="Voir les jours passés et prévus par phase">'+esc(lbl(m))+(m.exercice?'<span class="ex"> · '+esc(m.exercice)+'</span>':'')+'</button>'+(m.consultant?'':'<span class="pill warn" title="Assigne un consultant dans la vue Missions pour pouvoir saisir des jours">consultant ?</span>')+gSub(m,cur)+'</div></td>'+ptc(pt(function(x){return x.mission===m.id;}),"Total des jours prévus sur la mission (passés et à venir)")+pdc(pd(function(x){return x.mission===m.id;}),"Jours passés sur la mission (mois clos)");
     ms.forEach(function(ym){var t=0;S.staffing.forEach(function(x){if(x.mission===m.id&&x.m===ym)t+=+x.days||0;});
       h+='<td class="gc'+(ym===cur?' today':'')+(mOut(m,ym)?' off':'')+'"><div class="gcell sum'+(t?' has':'')+'"><span class="gb"></span><span class="gl num">'+(t?jr(t)+' j':'')+'</span></div></td>';});
     h+='</tr>';
     if(!UI.collapsed[m.id])PHST.forEach(function(p,pi){var pc={id:p[0],name:p[1]};
-      var E=phEff(m,cur),pe=E[pi];h+='<tr><td><div class="gh"><span class="sw" style="background:var(--s'+(pi%3+1)+')"></span><span class="gn">'+esc(p[1])+'</span><select class="gmsel gps pill '+PHSCLS[pe.st]+'" data-gp="'+p[0]+'" data-id="'+esc(m.id)+'" title="Avancement de la phase '+esc(p[1])+'" aria-label="Avancement de la phase '+esc(p[1])+'"'+(CAN?'':' disabled')+'>'+PHSTATES.map(function(x){return '<option'+(x===pe.st?' selected':'')+'>'+x+'</option>';}).join("")+'</select></div></td>'+pdc(pd(function(x){return x.mission===m.id&&dph(x)===p[1];}))+ms.map(function(ym,i){return gcell(m,pc,pi,ym,i,ms,cur);}).join("")+'</tr>';});
+      var E=phEff(m,cur),pe=E[pi];h+='<tr><td><div class="gh"><span class="sw" style="background:var(--s'+(pi%3+1)+')"></span><span class="gn">'+esc(p[1])+'</span><select class="gmsel gps pill '+PHSCLS[pe.st]+'" data-gp="'+p[0]+'" data-id="'+esc(m.id)+'" title="Avancement de la phase '+esc(p[1])+'" aria-label="Avancement de la phase '+esc(p[1])+'"'+(CAN?'':' disabled')+'>'+PHSTATES.map(function(x){return '<option'+(x===pe.st?' selected':'')+'>'+x+'</option>';}).join("")+'</select></div></td>'+ptc(pt(function(x){return x.mission===m.id&&dph(x)===p[1];}))+pdc(pd(function(x){return x.mission===m.id&&dph(x)===p[1];}))+ms.map(function(ym,i){return gcell(m,pc,pi,ym,i,ms,cur);}).join("")+'</tr>';});
   });
   h+='</tbody></table></div><div class="legend"><span><span class="sw swoff"></span>hors période de mission</span><span><span class="sw" style="background:var(--f-low)"></span>moins de 50 %</span><span><span class="sw" style="background:var(--f-mid)"></span>50 à 85 %</span><span><span class="sw" style="background:var(--f-ok)"></span>85 à 105 %</span><span><span class="sw" style="background:var(--f-over)"></span>plus de 105 %</span><span>Taux d’occupation = jours staffés ÷ jours ouvrés (week-ends et jours fériés exclus). Colonne mise en évidence : mois en cours.</span></div></div>';
   return h;}
