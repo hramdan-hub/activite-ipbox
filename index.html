@@ -926,11 +926,11 @@ function repTop(){
   var ico={g:"▲",w:"●",b:"▼",i:"•"},N=repNotes(),key=repKey(),txt=((S.settings||{}).comments||{})[key]||"",today=new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"}),h='';
   h+='<div class="rep-head"><div><div class="rep-eye">Rapport d’avancement</div><h1>'+esc(REPT[UI.tab]||"")+'</h1><div class="rep-sub">'+esc(repScope())+' · '+esc(repPeriod())+'</div></div><div class="rep-meta">Édité le '+esc(today)+'<br>par '+esc(ME.name||"—")+'</div></div>';
   if(UI.tab==="staffing"||UI.tab==="missions"){
-    var ml=missionList(),cur=ymOf(new Date()),jt=0,ca=0,dm={},ms=months(),dC=0;
-    S.staffing.forEach(function(x){var m=S.missions.get(x.mission);if(!m)return;var d=+x.days||0;jt+=d;ca+=d*tjmFor(m,x.c);if(x.m===cur)dC+=d;dm[x.m]=(dm[x.m]||0)+d;});
-    if(UI.tab==="staffing"){var arr=ms.map(function(y){return dm[y]||0;}),cap=cons().length*openDays(cur);
-      h+='<div class="kpis">'+kpi("Jours sur la période",jr(arr.reduce(function(a,b){return a+b;},0))+" j",ms.length+" mois","",arr)+kpi("Jours ce mois",jr(dC)+" j","sur "+jr(cap)+" j de capacité","",null,cap?Math.min(1,dC/cap):0)+kpi("Missions staffées",ml.filter(function(m){return S.staffing.size&&Array.from(S.staffing.values()).some(function(x){return x.mission===m.id;});}).length,"sur "+ml.length)+'</div>'+
-       '<div class="card rep-sec"><div class="hd"><h2>Jours staffés par mois</h2><span class="small muted">période affichée</span></div>'+barsSvg(ms,arr,cur,fDays,"Jours staffés par mois",1)+'</div>';}
+    var ml=missionList(),cur=ymOf(new Date()),jt=0,ca=0,dm={},ms=months(),dC=0,sc=UI.tab==="staffing"?consSel():"all",stf={};
+    S.staffing.forEach(function(x){var m=S.missions.get(x.mission);if(!m)return;if(sc!=="all"&&x.c!==sc)return;var d=+x.days||0;if(d>0)stf[x.mission]=1;jt+=d;ca+=d*tjmFor(m,x.c);if(x.m===cur)dC+=d;dm[x.m]=(dm[x.m]||0)+d;});
+    if(UI.tab==="staffing"){var arr=ms.map(function(y){return dm[y]||0;}),cap=(sc==="all"?cons().length:1)*openDays(cur);
+      h+=consSeg(sc)+'<div class="kpis">'+kpi("Jours sur la période",jr(arr.reduce(function(a,b){return a+b;},0))+" j",ms.length+" mois","",arr)+kpi("Jours ce mois",jr(dC)+" j","sur "+jr(cap)+" j de capacité","",null,cap?Math.min(1,dC/cap):0)+kpi("Missions staffées",ml.filter(function(m){return stf[m.id];}).length,"sur "+ml.length)+'</div>'+
+       '<div class="card rep-sec"><div class="hd"><h2>Jours staffés par mois</h2><span class="small muted">'+(sc==="all"?"période affichée":esc((cons().filter(function(c){return c.id===sc;})[0]||{}).name||"")+" · période affichée")+'</span></div>'+barsSvg(ms,arr,cur,fDays,"Jours staffés par mois",1)+'</div>';}
     else{var stc={};STATUTS.forEach(function(s){stc[s]=0;});ml.forEach(function(m){stc[m.statut||"A lancer"]=(stc[m.statut||"A lancer"]||0)+1;});var mx=Math.max.apply(null,STATUTS.map(function(s){return stc[s];}).concat([1]));
       h+='<div class="kpis">'+kpi("Missions",ml.length,stc["En cours"]+" en cours","",null,ml.length?stc["En cours"]/ml.length:0)+kpi("Charge saisie",jr(jt)+" j","toutes périodes")+kpi("CA cumulé",eur(ca),"jours × TJM")+'</div>'+
        '<div class="card rep-sec"><div class="hd"><h2>Répartition par statut</h2></div>'+STATUTS.map(function(s){return '<div class="hbar"><span>'+esc(s)+'</span><span class="t"><i style="width:'+(stc[s]/mx*100)+'%"></i></span><b class="num">'+stc[s]+'</b></div>';}).join("")+'</div>';}
@@ -1079,11 +1079,12 @@ function kpiHon(){var h=honTotal();return kpi("Honoraires total",eur(h.t),h.n+" 
 function kpi(l,v,sub,tip,sp,rg){var sv=rg!=null?ring(rg):spark(sp);return '<div class="kpi'+(sv?' has-sp':'')+'"'+(tip?' title="'+esc(tip)+'" tabindex="0"':'')+'><div class="kt"><div class="l">'+l+'</div><div class="v num">'+v+'</div></div>'+sv+(sub?'<div class="s">'+sub+'</div>':'')+'</div>';}
 
 /* --- Staffing --- */
+function consSel(){var sel=UI.cons;return sel!=="all"&&!cons().some(function(c){return c.id===sel;})?"all":sel;}
+function consSeg(sel){return '<div class="hd noprint consbar"><div class="seg" role="group" aria-label="Consultant"><button data-a="cons" data-v="all" aria-pressed="'+(sel==="all")+'">Tous</button>'+cons().map(function(c){return '<button data-a="cons" data-v="'+esc(c.id)+'" aria-pressed="'+(sel===c.id)+'">'+esc(c.name)+'</button>';}).join("")+'</div></div>';}
 function vStaffing(){
   var ml=missionList(),ms=months();if(!ml.length)return emptyMissions();
   var cl=cons(),sel=UI.cons;if(sel!=="all"&&!cl.some(function(c){return c.id===sel;}))sel="all";
-  var h='<div class="hd"><div class="seg" role="group" aria-label="Consultant"><button data-a="cons" data-v="all" aria-pressed="'+(sel==="all")+'">Tous</button>'+
-   cl.map(function(c){return '<button data-a="cons" data-v="'+esc(c.id)+'" aria-pressed="'+(sel===c.id)+'">'+esc(c.name)+'</button>';}).join("")+'</div><div class="seg" role="group" aria-label="Phases"><button data-a="gall" data-v="open">Tout déplier</button><button data-a="gall" data-v="close">Tout replier</button></div>'+monthNav()+'</div>';
+  var h='<div class="hd"><div class="seg" role="group" aria-label="Phases"><button data-a="gall" data-v="open">Tout déplier</button><button data-a="gall" data-v="close">Tout replier</button></div>'+monthNav()+'</div>';
   return h+gantt(sel,ms,ml,cl);}
 function mOut(m,ym){return !!((m.dateDebut&&ym<m.dateDebut.slice(0,7))||(m.dateFin&&ym>m.dateFin.slice(0,7)));}
 function gcell(m,c,ci,ym,i,ms,cur){
