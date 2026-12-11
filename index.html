@@ -552,6 +552,19 @@ table.gantt td.gstk{background-color:var(--surface)!important}table.gantt tr.dsu
 table.gantt td.gstk.today{background-color:color-mix(in srgb,var(--a1) 14%,var(--surface))!important}
 
 table.gantt{border-collapse:separate;border-spacing:0}
+
+/* Menu de gauche : toujours visible et déplié (bureau) */
+@media(min-width:701px){
+  body{padding-left:calc(250px + env(safe-area-inset-left,0px))}
+  nav.tabs{width:224px;overflow-x:hidden;overflow-y:auto;scrollbar-width:none;box-shadow:var(--shadow)}
+  nav.tabs::-webkit-scrollbar{display:none}
+  nav.tabs:hover,nav.tabs:focus-within{box-shadow:var(--shadow)}
+  nav.tabs .brand{font-size:16px}
+  nav.tabs a{font-size:14px}
+  nav.tabs .tab-new .tn-b{font-size:13px}
+  .tab-new .tn-h{opacity:1;height:auto}
+  nav.tabs a:hover{transform:none}
+}
 </style>
 
 <div class="wrap" id="app"></div>
