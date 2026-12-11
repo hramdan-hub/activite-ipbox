@@ -577,6 +577,22 @@ table.gantt{width:100%}
 table.gantt .pd.pt{border-right:1px solid var(--soft)}
 table.gantt td.pt{color:var(--muted);font-weight:600}
 table.gantt td.gc,table.gantt thead th:not(:first-child):not(.pd){width:auto}
+
+/* Espaces vides : contenu pleine largeur à côté du menu, colonnes du gantt resserrées */
+@media(min-width:701px){
+  body{padding-right:calc(22px + env(safe-area-inset-right,0px))}
+  #app.wrap{max-width:none;margin:0}
+  table.gantt td:first-child,table.gantt th:first-child{min-width:250px;max-width:290px;padding:5px 8px!important}
+  table.gantt .pd{min-width:60px;padding-left:4px;padding-right:4px}
+  table.gantt thead th.pd{font-size:10px;letter-spacing:.02em;white-space:normal;line-height:1.15}
+  table.gantt td.gc{min-width:52px}
+  .card{padding-left:14px;padding-right:14px}
+  .card:has(.gscroll){padding:10px 8px 8px}
+}
+
+@media(min-width:701px){table.gantt th.pd,table.gantt td.pd{width:1%;min-width:62px}table.gantt th:first-child,table.gantt td:first-child{width:1%}}
+
+@media(min-width:701px){table.gantt td:first-child,table.gantt th:first-child{min-width:285px;max-width:330px}}
 </style>
 
 <div class="wrap" id="app"></div>
