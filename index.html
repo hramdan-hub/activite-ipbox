@@ -707,7 +707,7 @@ function segRes(a){var d=segDef(a.seg);if(!d.calc)return "";var r=d.calc(a.f||{}
 function segHtml(a,i){var d=segDef(a.seg);if(!d.fields||!d.fields.length)return '';a.f=a.f||{};
   return '<div class="segbox"><div class="small">'+esc(d.intro)+'</div><div class="sform">'+esc(d.formula)+'</div><div class="agrid">'+d.fields.map(function(x){return '<div class="fld"><label>'+esc(x[1])+'</label><input inputmode="decimal" data-asset="'+i+'" data-fkey="'+x[0]+'" value="'+esc(a.f[x[0]]==null?"":a.f[x[0]])+'"></div>';}).join("")+'</div><div id="sres'+i+'">'+segRes(a)+'</div>'+
   '<div class="small muted">Toujours valider a priori que les hypothèses sont crédibles pour ce cas, et a posteriori que le résultat est cohérent.</div></div>';}
-var TABS = [["synthese","Synthèse"],["staffing","Staffing"],["missions","Missions"],["commerce","Commerce"],["methodo","Méthodologie"],["cf","Suivi CF"]];
+var TABS = [["synthese","Synthèse"],["staffing","Staffing"],["commerce","Commerce"],["methodo","Méthodologie"],["cf","Suivi CF"]];
 
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function num(v){var n=parseFloat(String(v).replace(",","."));return isFinite(n)?n:0;}
@@ -1270,7 +1270,7 @@ function vMissions(){
   h+='<div class="card"><div class="scroll gscroll"><table class="mtab"><thead><tr><th class="left">Client</th><th class="left">Exercice</th><th class="left">Consultant</th><th class="left">Statut</th><th class="left">Phase</th><th class="left">CIR / CII</th><th>Jours</th><th>CA</th><th class="left">Actions</th></tr></thead><tbody>'+
    (UI.draftRow?inlRow("new",UI.draftRow,true):'')+ml.map(function(m){return inlRow(m.id,m,false);}).join("")+'</tbody></table></div></div>';
   return h;}
-function newRow(){if(!guard())return;UI.mf="all";UI.tab="missions";UI.rd=null;UI.draftRow={client:"",exercice:"",phase:"En audit",consultant:"",statut:"A lancer",credits:[]};render();setTimeout(function(){var e=document.getElementById("i-new-client");if(e)e.focus();},0);}
+function newRow(){if(!guard())return;UI.mf="all";UI.tab="staffing";UI.rd=null;UI.draftRow=null;try{history.replaceState(null,"","#staffing");}catch(x){}render();setTimeout(function(){var e=document.querySelector("[data-gn=client]");if(e){e.scrollIntoView({block:"center"});e.focus();}},60);}
 function editRow(id){if(!guard())return;var m=S.missions.get(id);if(!m)return;UI.draftRow=null;UI.rd={id:id,vals:rowVals(m)};render();setTimeout(function(){var e=document.getElementById("i-"+id+"-client");if(e){e.focus();try{e.select();}catch(x){}}},0);}
 function creditsApply(arr,name,on){var r=(arr||[]).filter(function(x){return x!==name;});if(on){if(name==="Aucun")r=["Aucun"];else{r=r.filter(function(x){return x!=="Aucun";});r.push(name);}}return CREDITS.filter(function(x){return r.indexOf(x)>=0;});}
 function inlSync(id,arr){CREDITS.forEach(function(x){var b=document.getElementById("i-"+id+"-c-"+x);if(b)b.checked=arr.indexOf(x)>=0;});}
@@ -1373,7 +1373,7 @@ function deleteProspect(btn){if(!btn.dataset.armed){btn.dataset.armed="1";btn.te
 function prospectToMission(){if(!guard())return;var d=DRAFT;if(!d._id||!String(d.name||"").trim())return;var out=prOut(),mid="m"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),pc=propCalc(out.est),t=pc.jt&&pc.ht?Math.round(pc.ht/pc.jt):0;
   var m={client:out.name,name:out.name,exercice:"",phase:"En audit",consultant:"",statut:"A lancer",credits:[],assetList:out.assetList,assets:out.assetList.length||"",models:out.assetList.map(function(a){return a.model;}).filter(function(x,i,tt){return x&&tt.indexOf(x)===i;}),segmentation:"Non défini",ipStatut:"Option levée",by:ME.id,at:new Date().toISOString()};if(t)m.tjm=t;
   out.missionId=mid;if(out.statut!=="Signé")out.statut="Signé";S.missions.set(mid,m);S.prospects.set(d._id,out);var pid=d._id;closeModal();render();
-  DB.doc("missions/"+mid).set(m).then(function(){return DB.doc("prospects/"+pid).set(out);}).then(function(){logAdd("Mission créée depuis le prospect : "+out.name,"mission");toast("Mission créée : assigne-lui un consultant dans la vue Missions.");}).catch(function(){toast("Enregistrement impossible, réessaie.");});}
+  DB.doc("missions/"+mid).set(m).then(function(){return DB.doc("prospects/"+pid).set(out);}).then(function(){logAdd("Mission créée depuis le prospect : "+out.name,"mission");toast("Mission créée : assigne-lui un consultant dans la Staffing.");}).catch(function(){toast("Enregistrement impossible, réessaie.");});}
 
 /* ---------- vue Méthodologie ---------- */
 function assetRisk(a){var d=segDef(a.seg),base=(SEGRISK[a.seg]||SEGRISK["Non défini"])[0],why=[],lvl=base,r=d.calc?d.calc(a.f||{}):null,vs=a.vs||"Non évalué";
@@ -1760,7 +1760,7 @@ function xlTemplate(){var X=new window.ExcelJS.Workbook(),NAVY="FF374151",GOLD="
    ["2. Ne change ni l’ordre ni le nom des colonnes : l’import lit les colonnes par leur titre.",0],["3. Les lignes d’exemple (nom commençant par « [Exemple] », en gris italique) sont à supprimer ou à écraser avant tout chargement.",0],
    ["4. Les listes déroulantes viennent de l’onglet Listes. Les consultants proviennent des paramètres de l’outil.",0],["5. Une mission est identifiée par le couple Client + Exercice. L’exercice s’écrit « 2026 » ou, s’il est à cheval sur deux années, « 2025-2026 ». Dans Staffing détail et Contrôles fiscaux, choisis la mission dans la liste (nom du client).",0],
    ["6. Dates au format jj/mm/aaaa. Dans Staffing détail, « Mois » = n’importe quelle date du mois (ex. 01/03/2026). Jours et montants : nombres, sans unité.",0],["",0],["Comment fonctionne l’import",2],["Réglages > Importer un Excel : choisis ce fichier ; un écran de contrôle liste ce qui sera créé, modifié, inchangé ou en erreur. Rien n’est écrit avant ta confirmation.",0],
-   ["• L’import crée les lignes nouvelles et met à jour les existantes, sans jamais rien supprimer. Une cellule vide laisse la valeur existante inchangée.",0],["• Identification : mission = Client + Exercice ; actif = mission + nom de l’actif ; staffing = mission + phase + mois ; contrôle fiscal = client + date de notification ; prospect = nom.",0],["• Les colonnes calculées (ratio Nexus, revenu net, économie d’IS, Actifs, Jours, CA, Total) sont ignorées ; seules les colonnes de ce modèle comptent. Staffing détail : la colonne TJM est informative (le TJM se règle dans l’onglet Missions).",0]];
+   ["• L’import crée les lignes nouvelles et met à jour les existantes, sans jamais rien supprimer. Une cellule vide laisse la valeur existante inchangée.",0],["• Identification : mission = Client + Exercice ; actif = mission + nom de l’actif ; staffing = mission + phase + mois ; contrôle fiscal = client + date de notification ; prospect = nom.",0],["• Les colonnes calculées (ratio Nexus, revenu net, économie d’IS, Actifs, Jours, CA, Total) sont ignorées ; seules les colonnes de ce modèle comptent. Staffing détail : la colonne TJM est informative (le TJM se règle dans l’Staffing).",0]];
   G.forEach(function(g,i){var r=guide.addRow([g[0]]);r.getCell(1).alignment={wrapText:true,vertical:"top"};if(g[1]===1)r.getCell(1).font={bold:true,size:16,color:{argb:NAVY}};if(g[1]===2)r.getCell(1).font={bold:true,size:12,color:{argb:GOLD}};});
   var lst=X.addWorksheet("Listes",{properties:{tabColor:{argb:"FFCBD5E1"}}}),ref={};Object.keys(L).forEach(function(k,i){var col=lst.getColumn(i+1);col.width=Math.max(18,k.length+4);lst.getCell(1,i+1).value=k;lst.getCell(1,i+1).font={bold:true,color:{argb:"FFFFFFFF"}};lst.getCell(1,i+1).fill={type:"pattern",pattern:"solid",fgColor:{argb:NAVY}};L[k].forEach(function(v,j){lst.getCell(j+2,i+1).value=v;});ref[k]="Listes!$"+colL(i+1)+"$2:$"+colL(i+1)+"$"+(L[k].length+1+(k==="Consultants"?10:0));});
   function sheet(name,cols,ex,dv){var ws=X.addWorksheet(name,{views:[{state:"frozen",ySplit:1,xSplit:1}],properties:{tabColor:{argb:GOLD}}});
@@ -1847,8 +1847,8 @@ function iPlan(wb){
         var nd=Object.assign({client:cl,name:cl,exercice:ex,phase:"En audit",consultant:"",statut:"A lancer",credits:[],assets:"",assetList:[],models:[],segmentation:"Non défini"},patch,{by:me,at:now});
         MX[nid]=nd;mk[key]=nid;reg(nid);var we1={k:"m",id:nid,doc:nd,isNew:1};P.writes.push(we1);mwr[nid]=we1;add(msh,r._n,lab+(ex?" · "+ex:""),"new","Nouvelle mission");}});}
   function findM(name,sheet,n,label){var k=iNz(name),l=mByName[k]||[];if(!k){add(sheet,n,label,"err","Mission manquante");return null;}
-    if(!l.length){add(sheet,n,label,"err","Mission « "+name+" » introuvable (à créer d’abord dans l’onglet Missions)");return null;}
-    if(l.length>1){add(sheet,n,label,"err","Plusieurs missions pour « "+name+" » (exercices différents) : précise-la dans l’onglet Missions");return null;}return l[0];}
+    if(!l.length){add(sheet,n,label,"err","Mission « "+name+" » introuvable (à créer d’abord dans le Staffing)");return null;}
+    if(l.length>1){add(sheet,n,label,"err","Plusieurs missions pour « "+name+" » (exercices différents) : précise-la dans le Staffing");return null;}return l[0];}
   /* ---- Actifs IP Box ---- */
   function touchM(id,doc){doc.by=me;doc.at=now;MX[id]=doc;if(mwr[id])mwr[id].doc=doc;else{mwr[id]={k:"m",id:id,doc:doc};P.writes.push(mwr[id]);}}
   var ash=sh("Actifs IP Box"),ra=iRows(iSheet(wb,["actifs ip box","actifs"]),["Client","Actif (nom / réf.)"]);
@@ -1858,7 +1858,7 @@ function iPlan(wb){
       if(!cl||!nm){add(ash,r._n,lab,"err",!cl?"Client manquant":"Nom de l’actif manquant");return;}
       var ex0=iStr(r["exercice"]),ex=iEx(ex0);if(ex===undefined){add(ash,r._n,lab,"err","Exercice invalide « "+ex0+" »");return;}
       var id=mk[iNz(cl)+"|"+ex];if(!id&&ex===""){var l0=mByName[iNz(cl)]||[];if(l0.length===1)id=l0[0];}
-      if(!id){add(ash,r._n,lab,"err","Mission introuvable (client + exercice) : à créer d’abord dans l’onglet Missions");return;}
+      if(!id){add(ash,r._n,lab,"err","Mission introuvable (client + exercice) : à créer d’abord dans le Staffing");return;}
       var pk=function(t,list){var v=iPick(iStr(r[K(t)]),list);if(v===undefined)err.push(t+" inconnu « "+iStr(r[K(t)])+" »");return v;};
       var ty=pk("Type d’actif PI",TYPES_ACTIF),na=pk("Nature de l’opération",NATURES),rg=pk("Option regroupement",["Oui","Non"]),mo=pk("Modèle d’affaires",MODELES),sg=pk("Méthode de calcul (segmentation)",SEGMENTATIONS),dos=pk("Statut du dossier",DOSSIERS),vs=pk("Statut de validation",VSTAT);
       var nums={};[["Revenus totaux (€)","revTot"],["Revenus éligibles IP Box (€)","revElig"],["Dépenses totales R&D (€)","depTot"],["Dépenses éligibles - numérateur (€)","depNum"],["Dépenses dénominateur (€)","depDen"]].forEach(function(q){var v=iNum(r[K(q[0])]);if(v!==null&&(isNaN(v)||v<0))err.push(q[0]+" invalide");else if(v!==null)nums[q[1]]=v;});
@@ -1941,7 +1941,7 @@ function importModal(){var P=IMP.plan,c=iCount(P),ok=c.new+c.upd,AC={new:["Crée
     return '<h3 style="margin:14px 0 6px">'+esc(s.name)+' <span class="small muted">· '+cc.new+' à créer · '+cc.upd+' à modifier · '+cc.same+' inchangée(s) · '+cc.err+' erreur(s)</span></h3><div class="scroll" style="overflow-x:auto"><table class="mtab" style="width:100%;table-layout:fixed;text-align:left"><colgroup><col style="width:56px"><col style="width:34%"><col style="width:100px"><col></colgroup><thead><tr><th style="text-align:left">Ligne</th><th style="text-align:left">Élément</th><th style="text-align:left">Action</th><th style="text-align:left">Détail</th></tr></thead><tbody>'+
      rows.slice(0,150).map(function(r){return '<tr><td class="num" style="text-align:left">'+(r.n||"—")+'</td><td style="text-align:left">'+esc(r.label)+'</td><td style="text-align:left"><span class="pill '+AC[r.act][1]+'">'+AC[r.act][0]+'</span></td><td class="small" style="text-align:left;white-space:normal">'+esc(r.msg)+'</td></tr>';}).join("")+(more?'<tr><td colspan="4" class="small muted">… et '+more+' autre(s) ligne(s) non affichée(s)</td></tr>':'')+'</tbody></table></div>';}).join("");
   modal.innerHTML='<div class="overlay" data-a="closeov"><div class="panel big" role="dialog" aria-modal="true" aria-label="Importer un Excel"><div class="hd"><h2>Importer un Excel</h2><button class="btn" data-a="close">Fermer</button></div>'+
-   '<div class="small muted">Fichier : '+esc(IMP.name)+'. Rien n’est écrit tant que tu n’as pas confirmé. L’import crée et met à jour, il ne supprime jamais. Une cellule vide laisse la valeur existante inchangée. La colonne TJM de « Staffing détail » est informative : le TJM se règle dans l’onglet Missions.</div>'+
+   '<div class="small muted">Fichier : '+esc(IMP.name)+'. Rien n’est écrit tant que tu n’as pas confirmé. L’import crée et met à jour, il ne supprime jamais. Une cellule vide laisse la valeur existante inchangée. La colonne TJM de « Staffing détail » est informative : le TJM se règle dans l’Staffing.</div>'+
    '<div class="tools" style="margin:10px 0"><span class="pill good">'+c.new+' à créer</span><span class="pill info">'+c.upd+' à modifier</span><span class="pill">'+c.same+' inchangée(s)</span><span class="pill bad">'+c.err+' erreur(s)</span></div>'+
    (c.err?'<div class="small" style="margin-bottom:6px">Les lignes en erreur seront ignorées. Corrige le fichier puis relance l’import pour les traiter.</div>':'')+body+
    '<div class="tools" style="margin-top:14px;justify-content:flex-end"><button class="btn" data-a="close">Annuler</button><button class="btn primary" data-a="impgo"'+(ok||P.total?'':' disabled')+'>Importer '+(P.total||ok)+(P.total?' élément(s)':' ligne(s)')+'</button></div></div></div>';}
@@ -2327,7 +2327,7 @@ function rpDownload(){var html;try{html=rpBuild(RP,true);}catch(e){toast("Erreur
 
 /* ---------- événements ---------- */
 document.addEventListener("click",function(e){
-  var t=e.target.closest("[data-a]");if(!t)return;var a=t.dataset.a;if(a==="tab"||((a==="settings"||a==="theme"||a==="report")&&t.tagName==="A"))e.preventDefault();
+  var t=e.target.closest("[data-a]");if(!t)return;var a=t.dataset.a;if(a==="tab"||((a==="settings"||a==="theme"||a==="report"||a==="newmission"||a==="newcf"||a==="newprospect")&&t.tagName==="A"))e.preventDefault();
   if(a==="closeov"){if(e.target===t)closeModal();return;}
   if(a==="close")closeModal();
   else if(a==="mprev"||a==="mnext"){var k=a==="mprev"?-1:1,st=isMobile()?2:3;UI.start=addM(UI.start,k*st);if(UI.end)UI.end=addM(UI.end,k*st);store("ipbox.start",UI.start);store("ipbox.end",UI.end||"");render();}
@@ -2456,7 +2456,7 @@ document.addEventListener("change",function(e){var t=e.target;if(t.dataset&&t.da
   if(DRAFT&&t.dataset.f){setAt(t.dataset.f,t.value);calcRes();}
 });
 document.addEventListener("focusout",function(e){var t=e.target;if(t.dataset&&(t.dataset.k||t.dataset.inl)){setTimeout(function(){if(!document.activeElement||!document.activeElement.dataset||!document.activeElement.dataset.dirty){if(UI.pending)render();}},0);}});
-function route(){var h=(location.hash||"").slice(1);UI.tab=TABS.some(function(t){return t[0]===h;})?h:"synthese";render();}
+function route(){var h=(location.hash||"").slice(1);if(h==="missions")h="staffing";UI.tab=TABS.some(function(t){return t[0]===h;})?h:"synthese";render();}
 window.addEventListener("hashchange",route);
 if(MQ.addEventListener)MQ.addEventListener("change",function(){render();});else if(MQ.addListener)MQ.addListener(function(){render();});
 
