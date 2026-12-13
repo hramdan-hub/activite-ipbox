@@ -593,6 +593,25 @@ table.gantt td.gc,table.gantt thead th:not(:first-child):not(.pd){width:auto}
 @media(min-width:701px){table.gantt th.pd,table.gantt td.pd{width:1%;min-width:62px}table.gantt th:first-child,table.gantt td:first-child{width:1%}}
 
 @media(min-width:701px){table.gantt td:first-child,table.gantt th:first-child{min-width:285px;max-width:330px}}
+
+/* Gantt simplifié : une ligne par mission */
+table.gantt tr.grow td{background:var(--soft)}
+table.gantt tr.grow td.gc{background:transparent}
+table.gantt .mh{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;min-width:0}
+table.gantt .mh .gnl{flex:1 1 90px;min-width:60px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+table.gantt .mh .ex{flex:0 0 auto;color:var(--muted);font-size:12px}
+table.gantt .mh .gmsel{flex:0 0 auto;max-width:none;width:auto}
+table.gantt .mh .gph5{min-width:104px}table.gantt .mh .gco{min-width:104px;max-width:128px}table.gantt .mh .gco.warn{border-color:var(--warn,#e0a030)}
+table.gantt .mhh{font-size:11px;text-transform:uppercase;letter-spacing:.04em;font-weight:500}table.gantt .mhh .gn{flex:1 1 90px;text-align:left}table.gantt .mhh .mc2,table.gantt .mhh .mc3{flex:0 0 104px;text-align:left}
+table.gantt tr.gnew td:first-child{background:var(--surface)}
+table.gantt .gni{flex:1 1 90px;min-width:60px;height:30px;border:1px dashed var(--line);border-radius:8px;background:transparent;color:var(--ink);padding:0 8px;font:inherit;font-size:13px}.gni.ex2{flex:0 0 64px;min-width:0;width:64px}
+table.gantt .gnb{flex:0 0 auto;padding:5px 10px;min-height:30px}
+@media(min-width:701px){table.gantt td:first-child,table.gantt th:first-child{min-width:470px;max-width:540px}}
+@media(max-width:700px){
+  table.gantt td:first-child,table.gantt th:first-child{width:168px!important;min-width:168px!important;max-width:168px!important}
+  table.gantt .mh{flex-wrap:wrap;gap:3px 5px}table.gantt .mh .gnl{flex:1 1 100px}table.gantt .mh .gmsel{flex:1 1 76px;min-width:0!important;max-width:100%!important}
+  table.gantt .mhh .mc2,table.gantt .mhh .mc3{display:none}table.gantt .gni{flex:1 1 100px}table.gantt .gnb{flex:1 1 100%}
+}
 </style>
 
 <div class="wrap" id="app"></div>
@@ -730,6 +749,7 @@ function lbl(m){return (m&&(m.client||m.name))||"Mission sans client";}
 function missionList(){return Array.from(S.missions.entries()).map(function(e){return Object.assign({},e[1],{id:e[0]});}).sort(function(a,b){return lbl(a).localeCompare(lbl(b),"fr");});}
 var PHST=[["ph-audit","Audit","En audit"],["ph-valo","Valorisation","Chiffré"],["ph-just","Justification","Justifié"]];
 function isPh(id){return String(id).indexOf("ph-")===0;}
+function isMis(id){return id==="__m";}
 function phOfLegacy(m){var p=phaseOf(m);for(var i=0;i<PHST.length;i++)if(PHST[i][2]===p)return PHST[i];return PHST[0];}
 function normStaff(){S.staffing.forEach(function(x,k){if(!x.ph)return;var m=S.missions.get(x.mission),c=m&&m.consultant?m.consultant:x.c;if(c&&c!==x.c)S.staffing.set(k,Object.assign({},x,{c:c}));});}
 var MIG={m:0,s:0,t:0,run:0};
@@ -743,7 +763,7 @@ function tryMig(){if(MIG.run||!(MIG.m&&MIG.s&&MIG.t)||!CAN||!DB||!ME.id)return;i
 function skey(m,c,ym){return m+"__"+c+"__"+ym;}
 function tjmFor(m,c){var t=m.tjmBy&&m.tjmBy[c];return t?+t:(+m.tjm||0);}
 function dph(x){if(x.ph)return x.ph;var m=S.missions.get(x.mission);return m?phOfLegacy(m)[1]:"Audit";}
-function cellDocs(mid,cid,ym){var out=[];if(!isPh(cid)){var s=S.staffing.get(skey(mid,cid,ym));return s?[[skey(mid,cid,ym),s]]:[];}var lab=PHST.filter(function(p){return p[0]===cid;})[0][1];S.staffing.forEach(function(x,k){if(x.mission===mid&&x.m===ym&&dph(x)===lab)out.push([k,x]);});return out;}
+function cellDocs(mid,cid,ym){var out=[];if(isMis(cid)){S.staffing.forEach(function(x,k){if(x.mission===mid&&x.m===ym)out.push([k,x]);});return out;}if(!isPh(cid)){var s=S.staffing.get(skey(mid,cid,ym));return s?[[skey(mid,cid,ym),s]]:[];}var lab=PHST.filter(function(p){return p[0]===cid;})[0][1];S.staffing.forEach(function(x,k){if(x.mission===mid&&x.m===ym&&dph(x)===lab)out.push([k,x]);});return out;}
 function days(m,c,ym){return cellDocs(m,c,ym).reduce(function(a,e){return a+(+e[1].days||0);},0);}
 
 /* calculs */
@@ -777,15 +797,16 @@ function guard(){if(!CAN||!DB||!ME.id){toast("Lecture seule : tu n’as pas le d
 function saveDays(mid,cid,ym,raw,quiet){
   if(!guard())return; var v=Math.max(0,Math.min(31,Math.round(num(raw)*2)/2)), key=skey(mid,cid,ym), prev=days(mid,cid,ym);
   if(v===prev){if(!quiet)render();return;}
-  var m=S.missions.get(mid), now=new Date().toISOString(), ref=DB.collection("staffing").doc(key),phl=isPh(cid)?PHST.filter(function(p){return p[0]===cid;})[0][1]:"",cc=isPh(cid)?(m&&m.consultant?m.consultant:""):cid;
-  if(isPh(cid)&&!cc){toast("Assigne d’abord un consultant à cette mission (vue Missions).");render();return;}
+  var m=S.missions.get(mid), now=new Date().toISOString(),mis=isMis(cid),phl=isPh(cid)?PHST.filter(function(p){return p[0]===cid;})[0][1]:(mis&&m&&["Audit","Valorisation","Justification"].indexOf(ph5Of(m))>=0?ph5Of(m):""),cc=(isPh(cid)||mis)?(m&&m.consultant?m.consultant:""):cid;
+  if((isPh(cid)||mis)&&!cc){toast("Choisis d’abord le consultant en charge de cette mission.");render();return;}
+  if(mis)key=skey(mid,cc,ym);var ref=DB.collection("staffing").doc(key);
   var doc={mission:mid,c:cc,m:ym,days:v,by:ME.id,at:now};if(phl)doc.ph=phl;
-  var others=isPh(cid)?cellDocs(mid,cid,ym).filter(function(e){return e[0]!==key;}):[];
+  var others=(isPh(cid)||mis)?cellDocs(mid,cid,ym).filter(function(e){return e[0]!==key;}):[];
   others.forEach(function(e){S.staffing.delete(e[0]);});
   if(v>0)S.staffing.set(key,doc);else S.staffing.delete(key);
   if(!quiet)render();
   enqueue(key,function(){others.forEach(function(e){DB.collection("staffing").doc(e[0]).delete().catch(function(){});});return v>0?ref.set(doc):ref.delete();})
-   .then(function(){logAdd("Staffing · "+(m?lbl(m):"?")+" · "+(phl||consName(cid))+" · "+mLong(ym)+" : "+jr(prev)+" → "+jr(v)+" j","staffing");})
+   .then(function(){logAdd("Staffing · "+(m?lbl(m):"?")+" · "+(mis?consName(cc):(phl||consName(cid)))+" · "+mLong(ym)+" : "+jr(prev)+" → "+jr(v)+" j","staffing");})
    .catch(function(){toast("Enregistrement impossible, réessaie.");});
 }
 function saveSettings(patch,text){if(!guard())return;var s=Object.assign({},S.settings||{},cfg(),patch,{by:ME.id,at:new Date().toISOString()});S.settings=s;render();
@@ -798,7 +819,7 @@ var toastT;function toast(t){var el=document.getElementById("toast");if(!el){el=
 
 /* ---------- rendu ---------- */
 var app=document.getElementById("app");
-function editing(){var a=document.activeElement;return a&&a.closest&&a.closest("#app")&&(a.tagName==="INPUT"||a.tagName==="SELECT")&&(a.dataset.k||a.dataset.inl);}
+function editing(){var a=document.activeElement;return a&&a.closest&&a.closest("#app")&&(a.tagName==="INPUT"||a.tagName==="SELECT")&&(a.dataset.k||a.dataset.inl||a.dataset.gn);}
 function render(){applySeg();applyLists();
   if(editing()&&editing()!==undefined&&document.activeElement.dataset.dirty){UI.pending=true;return;}
   UI.pending=false;normStaff();
@@ -824,7 +845,7 @@ function playEnter(){
   new MutationObserver(function(){var has=!!mo.firstElementChild;if(has&&!open){var o=mo.querySelector(".overlay");if(o)o.classList.add("in");}open=has;}).observe(mo,{childList:true});})();
 /* Gantt : les lignes de taux d'occupation restent visibles pendant le défilement */
 function gStick(){var t=document.querySelector("table.gantt");if(!t||!t.tBodies[0])return;var sc=t.closest(".gscroll"),y=t.tHead?t.tHead.getBoundingClientRect().height:0,lim=(sc?sc.clientHeight:600)*(window.innerWidth<=700?0.38:0.5),rows=t.tBodies[0].rows,last=null;
-  for(var i=0;i<rows.length;i++){var r=rows[i];if(r.classList.contains("grp"))break;var h=r.getBoundingClientRect().height;if(y+h>lim)break;
+  for(var i=0;i<rows.length;i++){var r=rows[i];if(r.classList.contains("grow")||r.classList.contains("gnew"))break;var h=r.getBoundingClientRect().height;if(y+h>lim)break;
     for(var c=0;c<r.cells.length;c++){var td=r.cells[c];td.classList.add("gstk");td.classList.remove("gstk-last");td.style.top=(y-(last?0.5:1)).toFixed(2)+"px";}y+=h;last=r;}
   if(last)for(var k=0;k<last.cells.length;k++)last.cells[k].classList.add("gstk-last");}
 window.addEventListener("resize",function(){var t=document.querySelector("table.gantt");if(t){t.querySelectorAll("td.gstk").forEach(function(x){x.classList.remove("gstk","gstk-last");x.style.top="";});gStick();}});
@@ -1125,7 +1146,7 @@ function consSeg(sel){return '<div class="hd noprint consbar"><div class="seg" r
 function vStaffing(){
   var ml=missionList(),ms=months();if(!ml.length)return emptyMissions();
   var cl=cons(),sel=UI.cons;if(sel!=="all"&&!cl.some(function(c){return c.id===sel;}))sel="all";
-  var h='<div class="hd"><div class="seg" role="group" aria-label="Phases"><button data-a="gall" data-v="open">Tout déplier</button><button data-a="gall" data-v="close">Tout replier</button></div>'+monthNav()+'</div>';
+  var h='<div class="hd">'+monthNav()+'</div>';
   return h+gantt(sel,ms,ml,cl);}
 function mOut(m,ym){return !!((m.dateDebut&&ym<m.dateDebut.slice(0,7))||(m.dateFin&&ym>m.dateFin.slice(0,7)));}
 function gcell(m,c,ci,ym,i,ms,cur){
@@ -1134,7 +1155,7 @@ function gcell(m,c,ci,ym,i,ms,cur){
   var ratio=Math.min(1,d/openDays(ym)),hp=has?100:0;
   var tip=s?'Modifié par '+who(s.by)+' le '+stamp(s.at)+' · '+jr(d)+' j sur '+openDays(ym)+' j ouvrés':'Pas encore saisi';
   var off=mOut(m,ym);if(off)tip='Hors période de mission ('+(m.dateDebut?dFr(m.dateDebut):'…')+' → '+(m.dateFin?dFr(m.dateFin):'…')+') · saisie possible'+(has?' · jours saisis hors période':'');
-  return '<td class="gc'+(ym===cur?' today':'')+(off?' off':'')+'"><div class="gcell'+(has?' has':'')+(has&&!pv?' st':'')+(has&&!nx?' en':'')+'" style="--bar:var(--s'+(ci%3+1)+');--bt:var(--t'+(ci%3+1)+')"><span class="gb" style="height:'+hp+'%"></span>'+
+  return '<td class="gc'+(ym===cur?' today':'')+(off?' off':'')+'"><div class="gcell'+(has?' has':'')+(has&&!pv?' st':'')+(has&&!nx?' en':'')+'" style="--bar:#4f8cff;--bt:#fff"><span class="gb" style="height:'+hp+'%"></span>'+
    '<input class="num" type="text" inputmode="decimal" autocomplete="off" id="c-'+m.id+'-'+c.id+'-'+ym+'" data-k="1" data-m="'+esc(m.id)+'" data-c="'+esc(c.id)+'" data-y="'+ym+'" value="'+(d||"")+'" title="'+esc(tip)+'" aria-label="'+esc(lbl(m)+', '+c.name+', '+mLong(ym))+'"'+(CAN?'':' disabled')+'></div></td>';}
 function gantt(sel,ms,ml,cl){
   var cur=ymOf(new Date()),rowsCl=sel==="all"?cl:cl.filter(function(c){return c.id===sel;});
@@ -1143,21 +1164,25 @@ function gantt(sel,ms,ml,cl){
   function ptc(t,tip){return '<td class="num pd pt"'+(tip?' title="'+esc(tip)+'"':'')+'>'+(t?jr(t)+' j':'—')+'</td>';}
   function pdc(t,tip){return '<td class="num pd"'+(tip?' title="'+esc(tip)+'"':'')+'>'+(t?jr(t)+' j':'—')+'</td>';}
   var shown={};ml.forEach(function(m){if(sel==="all"){shown[m.id]=1;return;}var inv=m.consultant===sel;S.staffing.forEach(function(x){if(x.mission===m.id&&x.c===sel)inv=true;});if(inv)shown[m.id]=1;});
-  var h='<div class="card"><div class="scroll gscroll"><table class="gantt"><thead><tr><th>'+"Mission / phase"+'</th><th class="pd pt" title="Total des jours staffés (passés et à venir, toutes périodes)">Jours prévus</th><th class="pd" title="Jours des mois clos, avant le mois en cours">Jours passés</th>'+ms.map(function(y){return '<th class="'+(y===cur?'today':'')+'">'+mLabel(y)+'</th>';}).join("")+'</tr></thead><tbody>';
+  var h='<div class="card"><div class="scroll gscroll"><table class="gantt"><thead><tr><th><div class="gh mhh"><span class="gn">Client · exercice</span><span class="mc2">Phase</span><span class="mc3">Consultant</span></div></th><th class="pd pt" title="Total des jours staffés (passés et à venir, toutes périodes)">Jours prévus</th><th class="pd" title="Jours des mois clos, avant le mois en cours">Jours passés</th>'+ms.map(function(y){return '<th class="'+(y===cur?'today':'')+'">'+mLabel(y)+'</th>';}).join("")+'</tr></thead><tbody>';
   h+='<tr class="dsum od"><td>Jours ouvrés (hors fériés)</td><td class="pd pt"></td><td class="pd"></td>'+ms.map(function(ym){var hl=holidaysIn(ym),n=sel==="all"?1:1;
     return '<td class="num'+(ym===cur?' today':'')+'"'+(hl.length?' title="Jours fériés exclus : '+esc(hl.join(" ; "))+'"':'')+'>'+openDays(ym)+' j'+''+'</td>';}).join("")+'</tr>';
   (function(){var oc=!!UI.collapsed.__occ;h+='<tr class="dsum"><td><div class="gh"><button type="button" class="gtog" data-a="gtog" data-id="__occ" aria-expanded="'+(!oc)+'" title="'+(oc?'Afficher':'Masquer')+' les taux d’occupation">'+(oc?'▸':'▾')+'</button><span class="gn">Taux d’occupation</span></div></td><td class="pd pt"></td><td class="pd"></td>'+ms.map(function(y){return '<td class="'+(y===cur?'today':'')+'"></td>';}).join("")+'</tr>';})();
   if(!UI.collapsed.__occ)  rowsCl.forEach(function(c){var ci=cl.indexOf(c);
     h+='<tr class="'+(c===rowsCl[0]?'tot':'')+'"><td>Taux d’occupation · '+esc(c.name)+'</td><td class="pd pt"></td><td class="pd"></td>'+ms.map(function(ym){var t=0;S.staffing.forEach(function(x){if(x.m===ym&&x.c===c.id&&S.missions.has(x.mission))t+=+x.days||0;});var o=openDays(ym);
       return '<td class="'+(ym===cur?'today':'')+'" style="text-align:center;padding:4px"><span class="fill num '+fillClass(t/o)+'" title="'+jr(t)+' j sur '+o+' j ouvrés">'+pct(t/o)+'</span></td>';}).join("")+'</tr>';});
+  if(CAN){var gn=UI.gnew||{client:"",exercice:"",ph:"A lancer",consultant:""};
+    h+='<tr class="gnew"><td><div class="gh mh"><input class="gni" data-gn="client" type="text" placeholder="＋ Nouveau client" aria-label="Nouveau client" value="'+esc(gn.client)+'"><input class="gni ex2" data-gn="exercice" type="text" placeholder="Exercice" aria-label="Exercice" value="'+esc(gn.exercice)+'">'+
+      '<select class="gmsel gph5 pill '+ph5Cls(gn.ph)+'" data-gn="ph" aria-label="Phase">'+P5.map(function(x){return '<option'+(x===gn.ph?' selected':'')+'>'+x+'</option>';}).join("")+'</select>'+
+      '<select class="gmsel gco" data-gn="consultant" aria-label="Consultant en charge"><option value="">Consultant…</option>'+cl.map(function(c){return '<option value="'+esc(c.id)+'"'+(c.id===gn.consultant?' selected':'')+'>'+esc(c.name)+'</option>';}).join("")+'</select>'+
+      '<button type="button" class="btn primary gnb" data-a="gnadd">Ajouter</button></div></td><td class="pd pt"></td><td class="pd"></td>'+ms.map(function(y){return '<td class="'+(y===cur?'today':'')+'"></td>';}).join("")+'</tr>';}
   ml.forEach(function(m){
-    if(!shown[m.id])return;
-    h+='<tr class="grp"><td><div class="gh"><button type="button" class="gtog" data-a="gtog" data-id="'+esc(m.id)+'" aria-expanded="'+(UI.collapsed[m.id]?'false':'true')+'" title="'+(UI.collapsed[m.id]?'Afficher':'Masquer')+' les phases">'+(UI.collapsed[m.id]?'▸':'▾')+'</button><button type="button" class="gn gnl" data-a="mdays" data-id="'+esc(m.id)+'" title="Voir les jours passés et prévus par phase">'+esc(lbl(m))+(m.exercice?'<span class="ex"> · '+esc(m.exercice)+'</span>':'')+'</button>'+(m.consultant?'':'<span class="pill warn" title="Assigne un consultant dans la vue Missions pour pouvoir saisir des jours">consultant ?</span>')+gSub(m,cur)+'</div></td>'+ptc(pt(function(x){return x.mission===m.id;}),"Total des jours prévus sur la mission (passés et à venir)")+pdc(pd(function(x){return x.mission===m.id;}),"Jours passés sur la mission (mois clos)");
-    ms.forEach(function(ym){var t=0;S.staffing.forEach(function(x){if(x.mission===m.id&&x.m===ym)t+=+x.days||0;});
-      h+='<td class="gc'+(ym===cur?' today':'')+(mOut(m,ym)?' off':'')+'"><div class="gcell sum'+(t?' has':'')+'"><span class="gb"></span><span class="gl num">'+(t?jr(t)+' j':'')+'</span></div></td>';});
-    h+='</tr>';
-    if(!UI.collapsed[m.id])PHST.forEach(function(p,pi){var pc={id:p[0],name:p[1]};
-      var E=phEff(m,cur),pe=E[pi];h+='<tr><td><div class="gh"><span class="sw" style="background:var(--s'+(pi%3+1)+')"></span><span class="gn">'+esc(p[1])+'</span><select class="gmsel gps pill '+PHSCLS[pe.st]+'" data-gp="'+p[0]+'" data-id="'+esc(m.id)+'" title="Avancement de la phase '+esc(p[1])+'" aria-label="Avancement de la phase '+esc(p[1])+'"'+(CAN?'':' disabled')+'>'+PHSTATES.map(function(x){return '<option'+(x===pe.st?' selected':'')+'>'+x+'</option>';}).join("")+'</select></div></td>'+ptc(pt(function(x){return x.mission===m.id&&dph(x)===p[1];}))+pdc(pd(function(x){return x.mission===m.id&&dph(x)===p[1];}))+ms.map(function(ym,i){return gcell(m,pc,pi,ym,i,ms,cur);}).join("")+'</tr>';});
+    if(!shown[m.id])return;var dis=CAN?'':' disabled',id=esc(m.id),pv=ph5Of(m),mc={id:"__m",name:"Mission"};
+    h+='<tr class="grow"><td><div class="gh mh"><button type="button" class="gn gnl" data-a="mdays" data-id="'+id+'" title="Voir les jours passés et prévus">'+esc(m.client||m.name||lbl(m))+'</button><span class="ex">'+esc(m.exercice||"")+'</span>'+
+      '<select class="gmsel gph5 pill '+ph5Cls(pv)+'" data-gm="p5" data-id="'+id+'" title="Phase en cours" aria-label="Phase en cours"'+dis+'>'+P5.map(function(x){return '<option'+(x===pv?' selected':'')+'>'+x+'</option>';}).join("")+'</select>'+
+      '<select class="gmsel gco'+(m.consultant?'':' warn')+'" data-gm="co" data-id="'+id+'" title="Consultant en charge" aria-label="Consultant en charge"'+dis+'><option value="">Consultant ?</option>'+cl.map(function(c){return '<option value="'+esc(c.id)+'"'+(c.id===m.consultant?' selected':'')+'>'+esc(c.name)+'</option>';}).join("")+'</select></div></td>'+
+      ptc(pt(function(x){return x.mission===m.id;}),"Total des jours prévus sur la mission (passés et à venir)")+pdc(pd(function(x){return x.mission===m.id;}),"Jours passés sur la mission (mois clos)")+
+      ms.map(function(ym,i){return gcell(m,mc,0,ym,i,ms,cur);}).join("")+'</tr>';
   });
   h+='</tbody></table></div><div class="legend"><span><span class="sw swoff"></span>hors période de mission</span><span><span class="sw" style="background:var(--f-low)"></span>moins de 50 %</span><span><span class="sw" style="background:var(--f-mid)"></span>50 à 85 %</span><span><span class="sw" style="background:var(--f-ok)"></span>85 à 105 %</span><span><span class="sw" style="background:var(--f-over)"></span>plus de 105 %</span><span>Taux d’occupation = jours staffés ÷ jours ouvrés (week-ends et jours fériés exclus). Colonne mise en évidence : mois en cours.</span></div></div>';
   return h;}
@@ -1168,6 +1193,10 @@ function gmOpts(val,cur,blank){var y=+cur.slice(0,4),mo=+cur.slice(5,7)-1,L=[],s
   var v=val?val.slice(0,7):"";if(v&&!seen[v]){L.push(v);L.sort();}
   return '<option value="">'+esc(blank||"—")+'</option>'+L.map(function(ym){return '<option value="'+ym+'"'+(ym===v?' selected':'')+'>'+esc(mLabel(ym))+'</option>';}).join("");}
 var PHSTATES=["À faire","En cours","Terminée"],PHSCLS={"À faire":"st-todo","En cours":"st-run","Terminée":"st-done"};
+var P5=["A lancer","Audit","Valorisation","Justification","Terminée"],P5M={"Audit":"En audit","Valorisation":"Chiffré","Justification":"Justifié"};
+function ph5Of(m){var st=m.statut||"A lancer";if(st==="A lancer")return "A lancer";if(st==="Terminée")return "Terminée";return {"En audit":"Audit","Chiffré":"Valorisation","Justifié":"Justification"}[phaseOf(m)]||"Audit";}
+function ph5Apply(o,v){if(v==="A lancer"){o.statut="A lancer";if(PHASES.indexOf(o.phase)<0)o.phase="En audit";}else if(v==="Terminée"){o.statut="Terminée";if(PHASES.indexOf(o.phase)<0)o.phase="Justifié";}else if(P5M[v]){o.statut="En cours";o.phase=P5M[v];}delete o.phSt;delete o.phSync;return o;}
+function ph5Cls(v){return v==="Terminée"?"st-done":v==="A lancer"?"st-todo":"st-run";}
 function phLegacy(m){var cur=PHASES.indexOf(phaseOf(m));return PHST.map(function(p,i){return i<cur?"Terminée":i===cur?"En cours":"À faire";});}
 function phAutoOne(m,label,cur){var tot=0,past=0,now=0,fut=0;S.staffing.forEach(function(x){if(x.mission!==m.id||dph(x)!==label)return;var d=+x.days||0;if(d<=0)return;tot+=d;if(x.m<cur)past+=d;else if(x.m===cur)now+=d;else fut+=d;});
   if(!tot)return null;var st=(now>0||(past>0&&fut>0))?"En cours":fut>0?"À faire":"Terminée",dn=new Date(),frac=Math.min(1,dn.getDate()/new Date(dn.getFullYear(),dn.getMonth()+1,0).getDate()),pct=st==="Terminée"?100:st==="À faire"?0:Math.max(1,Math.min(99,Math.round(100*(past+now*frac)/tot)));
@@ -1195,11 +1224,25 @@ function gmSave(t){var id=t.dataset.id,m=S.missions.get(id),k=t.dataset.gm,v=t.v
   else if(k==="df"){if(!v)out.dateFin="";else if(!(m.dateFin&&m.dateFin.slice(0,7)===v)){var p=v.split("-");out.dateFin=v+"-"+new Date(+p[0],+p[1],0).getDate();}lab="fin → "+(out.dateFin?dFr(out.dateFin):"aucune");}
   else if(k==="ph"&&PHASES.indexOf(v)>=0){out.phase=v;lab="phase → "+v;}
   else if(k==="st"&&STATUTS.indexOf(v)>=0){out.statut=v;lab="statut → "+v;}
+  else if(k==="p5"&&P5.indexOf(v)>=0){ph5Apply(out,v);lab="phase → "+v;}
+  else if(k==="co"){out.consultant=v;lab="consultant → "+(v?consName(v):"aucun");}
   else{render();return;}
   if(JSON.stringify(out)===JSON.stringify(m)){render();return;}
   if(out.dateDebut&&out.dateFin&&out.dateFin<out.dateDebut){toast("La date de fin est antérieure à la date de début.");render();return;}
-  out.by=ME.id;out.at=new Date().toISOString();S.missions.set(id,out);render();
+  out.by=ME.id;out.at=new Date().toISOString();S.missions.set(id,out);if(k==="co"&&v&&m.consultant!==v)reassignStaff(id,v);render();
   DB.doc("missions/"+id).set(out).then(function(){logAdd("Gantt · "+lbl(out)+" : "+lab,"mission");}).catch(function(){toast("Enregistrement impossible, réessaie.");});}
+/* le consultant en charge change : tous les jours de la mission lui sont rattachés (un seul enregistrement par mois) */
+function reassignStaff(mid,nc){var byM={},now=new Date().toISOString();S.staffing.forEach(function(x,k){if(x.mission===mid){(byM[x.m]=byM[x.m]||[]).push([k,x]);}});
+  Object.keys(byM).forEach(function(ym){var L=byM[ym],tot=L.reduce(function(a,e){return a+(+e[1].days||0);},0),nk=skey(mid,nc,ym),first=L[0][1],doc={mission:mid,c:nc,m:ym,days:tot,by:ME.id,at:now};if(first.ph&&L.length===1)doc.ph=first.ph;
+    L.forEach(function(e){S.staffing.delete(e[0]);});if(tot>0)S.staffing.set(nk,doc);
+    enqueue(nk,function(){L.forEach(function(e){if(e[0]!==nk)DB.collection("staffing").doc(e[0]).delete().catch(function(){});});return tot>0?DB.collection("staffing").doc(nk).set(doc):DB.collection("staffing").doc(nk).delete();}).catch(function(){toast("Rattachement des jours impossible, réessaie.");});});}
+/* nouvelle mission saisie directement dans le gantt */
+function gNewSave(){if(!guard())return;var v=UI.gnew||{},cl=String(v.client||"").trim();if(!cl){toast("Indique le client de la mission.");var e=document.querySelector("[data-gn=client]");if(e)e.focus();return;}
+  var nid="m"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),out=ph5Apply({client:cl,name:cl,exercice:String(v.exercice||"").trim(),consultant:v.consultant||"",credits:[],assets:"",assetList:[],models:[],segmentation:"Non défini",by:ME.id,at:new Date().toISOString()},v.ph||"A lancer");
+  UI.gnew=null;S.missions.set(nid,out);render();
+  DB.doc("missions/"+nid).set(out).then(function(){logAdd("Mission créée : "+lbl(out),"mission");}).catch(function(){toast("Enregistrement impossible, réessaie.");});
+  setTimeout(function(){var e=document.querySelector("[data-gn=client]");if(e)e.focus();},60);}
+document.addEventListener("keydown",function(e){var t=e.target;if(e.key==="Enter"&&t&&t.dataset&&t.dataset.gn&&t.tagName==="INPUT"){e.preventDefault();gNewSave();}});
 /* --- Missions --- */
 function inlSel(id,key,val,opts,blank,cls,dis){return '<select class="inl'+(cls?' '+cls:'')+'" id="i-'+id+'-'+key+'" data-inl="'+id+'" data-key="'+key+'" aria-label="'+key+'"'+(dis?' disabled':'')+'>'+(blank!=null?'<option value="">'+esc(blank)+'</option>':'')+opts.map(function(o){return '<option value="'+esc(o[0])+'"'+(val===o[0]?' selected':'')+'>'+esc(o[1])+'</option>';}).join("")+'</select>';}
 function avCell(id,m,dis){return noPhase(m)?'<span class="muted dash">—</span>':inlSel(id,"phase",phaseOf(m),PHASES.map(function(x){return [x,x];}),null,"",dis);}
@@ -2289,6 +2332,7 @@ document.addEventListener("click",function(e){
   if(a==="close")closeModal();
   else if(a==="mprev"||a==="mnext"){var k=a==="mprev"?-1:1,st=isMobile()?2:3;UI.start=addM(UI.start,k*st);if(UI.end)UI.end=addM(UI.end,k*st);store("ipbox.start",UI.start);store("ipbox.end",UI.end||"");render();}
   else if(a==="mtoday"){UI.start=addM(ymOf(new Date()),-2);UI.end="";store("ipbox.start",UI.start);store("ipbox.end","");render();}
+  else if(a==="gnadd")gNewSave();
   else if(a==="gtog"){UI.collapsed[t.dataset.id]=!UI.collapsed[t.dataset.id];render();}
   else if(a==="gall"){var oc0=UI.collapsed.__occ;UI.collapsed={};if(oc0)UI.collapsed.__occ=true;if(t.dataset.v==="close")missionList().forEach(function(m){UI.collapsed[m.id]=true;});render();}
   else if(a==="cons"){UI.cons=t.dataset.v;render();}
@@ -2390,7 +2434,7 @@ document.addEventListener("paste",function(e){
   var rows=txt.split("\n").map(function(r){return r.split("\t");}),targets=[],rowInp=t;
   rows.forEach(function(r){var inp=rowInp;r.forEach(function(v){if(!inp)return;targets.push([inp.dataset.m,inp.dataset.c,inp.dataset.y,v]);inp=neighbor(inp,"right");});rowInp=rowInp?neighbor(rowInp,"down"):null;});
   targets.forEach(function(x){saveDays(x[0],x[1],x[2],x[3],true);});render();toast(targets.length+" case(s) collée(s).");});
-document.addEventListener("input",function(e){var t=e.target;if(t.dataset&&t.dataset.rp){rpSet(t);return;}
+document.addEventListener("input",function(e){var t=e.target;if(t.dataset&&t.dataset.gn){UI.gnew=UI.gnew||{client:"",exercice:"",ph:"A lancer",consultant:""};UI.gnew[t.dataset.gn]=t.value;return;}if(t.dataset&&t.dataset.rp){rpSet(t);return;}
   if(t.dataset&&(t.dataset.k||t.dataset.inl))t.dataset.dirty="1";
   if(t.dataset&&t.dataset.inl&&t.dataset.key==="client"){var vv=t.dataset.inl==="new"?UI.draftRow:(UI.rd&&UI.rd.id===t.dataset.inl?UI.rd.vals:null);if(vv)vv.client=t.value;}
   if(DRAFT&&t.dataset.asset!==undefined&&t.dataset.fkey){var A=DRAFT.assetList[+t.dataset.asset];A.f=A.f||{};A.f[t.dataset.fkey]=t.value;var re=document.getElementById("sres"+t.dataset.asset);if(re)re.innerHTML=segRes(A);return;}
@@ -2398,7 +2442,7 @@ document.addEventListener("input",function(e){var t=e.target;if(t.dataset&&t.dat
   if(DRAFT&&t.dataset.f){var v=t.value;setAt(t.dataset.f,v);calcRes();}
 });
 document.addEventListener("input",function(e){var t=e.target;if(t.dataset&&t.dataset.ac&&DRAFT&&DRAFT.actions){var a=DRAFT.actions[+t.dataset.i];if(!a)return;if(t.dataset.ac==="t")a.t=t.value;else if(t.dataset.ac==="due")a.due=t.value;}});
-document.addEventListener("change",function(e){var g=e.target;if(g&&g.dataset&&g.dataset.gm){gmSave(g);return;}if(g&&g.dataset&&g.dataset.gp){gpSave(g);return;}});
+document.addEventListener("change",function(e){var g=e.target;if(g&&g.dataset&&g.dataset.gn){UI.gnew=UI.gnew||{client:"",exercice:"",ph:"A lancer",consultant:""};UI.gnew[g.dataset.gn]=g.value;if(g.tagName==="SELECT"&&g.dataset.gn==="ph")g.className="gmsel gph5 pill "+ph5Cls(g.value);return;}if(g&&g.dataset&&g.dataset.gm){gmSave(g);return;}if(g&&g.dataset&&g.dataset.gp){gpSave(g);return;}});
 document.addEventListener("change",function(e){var t=e.target;if(t.dataset&&t.dataset.ac==="done"&&DRAFT&&DRAFT.actions){var a=DRAFT.actions[+t.dataset.i];if(a){a.done=t.checked;var r=t.parentNode.querySelector('input[data-ac=t]');if(r)r.classList.toggle("done",t.checked);}return;}if(t.dataset&&t.dataset.mf){UI.mf=t.value||"all";render();return;}if(t.dataset&&t.dataset.note!=null){saveNote(t);return;}if(t.dataset&&t.dataset.rp){rpSet(t);return;}
   if(t.dataset&&t.dataset.inl){inlChange(t);delete t.dataset.dirty;return;}
   if(t.dataset&&t.dataset.p){var v=t.value;if(t.dataset.p==="start"){var e0=endMonth(),span=mDiff(UI.start,e0);UI.start=v;if(UI.end||e0<v)UI.end=e0<v?addM(v,Math.max(span,0)):e0;}else{UI.end=v;if(v<UI.start)UI.start=v;}
