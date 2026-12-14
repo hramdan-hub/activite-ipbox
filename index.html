@@ -2469,7 +2469,7 @@ function rpDocx(o){
     if(x.fill)op.shading={type:D.ShadingType.CLEAR,color:"auto",fill:x.fill};if(x.cs)op.columnSpan=x.cs;op.borders=x.borders||{top:{style:D.BorderStyle.SINGLE,size:4,color:"E2E4EE"},bottom:{style:D.BorderStyle.SINGLE,size:4,color:"E2E4EE"},left:NB,right:NB};return new D.TableCell(op);}
   var out=[],imgs=new Map(),svgs=[].slice.call(root.querySelectorAll("svg"));
   var h1=root.querySelector("h1"),tag=root.querySelector(".cover .tag"),eds=root.querySelectorAll(".cover .sub"),ed=eds.length?tx(eds[eds.length-1]):"",title=h1?tx(h1):"Rapport d’activité "+o.year,toc=[].slice.call(root.querySelectorAll(".cover .toc li")).map(tx);
-  var occ=false,secN=0;
+  var occ=false,secN=0;var sc=tag?tx(tag):"";if(sc==="Tous les consultants")sc="Vue globale";
   function table(t){var hd=[],bd=[],ft=[],nc=0;
     [].slice.call(t.querySelectorAll("tr")).forEach(function(tr){var par=tr.parentNode.tagName,row=[].slice.call(tr.children).map(function(c){return {t:tx(c),r:/(^|\s)r(\s|$)/.test(c.className||""),c:/(^|\s)c(\s|$)/.test(c.className||""),b:!!c.querySelector("b"),pl:(function(){var p=c.querySelector(".pl");if(!p)return null;var k=(p.className||"").split(/\s+/).filter(function(x){return PILL[x];})[0];return k?PILL[k]:null;})(),sp:+c.getAttribute("colspan")||1};});
       nc=Math.max(nc,row.reduce(function(a,c){return a+c.sp;},0));(par==="THEAD"?hd:par==="TFOOT"?ft:bd).push(row);});
@@ -2505,10 +2505,10 @@ function rpDocx(o){
     if(n.children&&n.children.length){[].slice.call(n.children).forEach(walk);return;}
     var t4=tx(n);if(t4)out.push(P(R(t4,{size:19}),{after:80}));}
   return Promise.all(svgs.map(function(s){return rpSvgPng(s,"charte").then(function(x){if(x)imgs.set(s,x);});})).then(function(){
-    var cover=[P(R("Activité IP Box",{size:24,bold:true,color:NAVY}),{after:300}),new D.Table({width:{size:TW,type:D.WidthType.DXA},columnWidths:[TW],rows:[new D.TableRow({height:{value:8200,rule:D.HeightRule.EXACT},children:[cell([P([],{before:1500,after:0}),P(R("RAPPORT",{size:24,bold:true,color:"FFD54C",sp:60}),{after:160}),P(R(title,{size:84,color:"FFFFFF",font:SERIF}),{after:200}),P(R("",{size:4}),{after:220,bb:"F5C930"}),P(R(tag?tx(tag):"",{size:28,color:"FFE8A5"}),{after:60}),P(R(ed,{size:22,color:"FFFFFF"}),{after:0})],TW,{fill:"232954",borders:NOB,mt:0,mb:0,ml:420})]})]})];
+    var cover=[P([],{before:2400,after:0}),P(R("Activité IP Box",{size:24,bold:true,color:NAVY}),{after:1200}),P(R("RAPPORT",{size:24,bold:true,color:"CC7A00",sp:60}),{after:160}),P(R(title,{size:84,color:NAVY,font:SERIF}),{after:200}),P(R("",{size:4}),{after:240,bb:"E09500"}),P(R(sc,{size:30,color:"CC7A00"}),{after:80}),P(R(ed,{size:22,color:GREY}),{after:0})];
     [].slice.call(root.children).forEach(walk);
     var pg={size:{width:11906,height:16838},margin:{top:1300,bottom:1200,left:1134,right:1134,header:560,footer:500}};
-    var hdr=new D.Header({children:[P([R("Activité IP Box",{size:16,bold:true,color:ACC}),R("   ·   "+title+(tag?"   ·   "+tx(tag):""),{size:16,color:GREY})],{after:0,bb:"E2E4EE"})]});
+    var hdr=new D.Header({children:[P([R("Activité IP Box",{size:16,bold:true,color:ACC}),R("   ·   "+title+(sc?"   ·   "+sc:""),{size:16,color:GREY})],{after:0,bb:"E2E4EE"})]});
     var ftr=new D.Footer({children:[P([R("Édité le "+ed.replace(/^Édité le /,"")+"      Page ",{size:16,color:GREY}),new D.TextRun({children:[D.PageNumber.CURRENT],font:"Roboto",size:16,color:GREY})],{after:0,al:D.AlignmentType.RIGHT})]});
     return new D.Document({creator:"Activité IP Box",title:title,styles:{default:{document:{run:{font:"Roboto",size:20}}}},sections:[{properties:{page:pg},children:cover},{properties:{page:Object.assign({pageNumbers:{start:1}},pg),type:D.SectionType.NEXT_PAGE},headers:{default:hdr},footers:{default:ftr},children:out}]});});}
 function rpDownloadDocx(){toast("Génération du document Word…");
