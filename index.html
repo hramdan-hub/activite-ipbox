@@ -1528,7 +1528,6 @@ function openMission(id,focusIp){
    f("Exercice",'<select data-f="exercice"><option value="">Non renseigné</option>'+exYears().map(function(y){return '<option'+(String(d.exercice)===y?' selected':'')+'>'+y+'</option>';}).join("")+'</select>')+
    f("Consultant",'<select data-f="consultant"><option value="">Non assigné</option>'+cons().map(function(c){return '<option value="'+esc(c.id)+'"'+(d.consultant===c.id?' selected':'')+'>'+esc(c.name)+'</option>';}).join("")+'</select>')+
    f("Phase en cours",'<select data-f="ph5">'+P5.map(function(v){return '<option'+(ph5Of(d)===v?' selected':'')+'>'+v+'</option>';}).join("")+'</select>')+
-   f("Avancement",'<select data-f="statut">'+STATUTS.map(function(s){return '<option'+(d.statut===s?' selected':'')+'>'+s+'</option>';}).join("")+'</select>')+
    f("CA (€ HT)",'<input data-f="honorairesHT" inputmode="decimal" placeholder="Ex. 18000" value="'+esc(valAt("honorairesHT"))+'">')+
    f("Début de mission (MM/AAAA)",'<input data-f="_dd" inputmode="numeric" maxlength="7" placeholder="MM/AAAA" value="'+esc(d._dd)+'">')+f("Fin de mission (MM/AAAA)",'<input data-f="_df" inputmode="numeric" maxlength="7" placeholder="MM/AAAA" value="'+esc(d._df)+'">')+
    f("Commentaires",'<textarea rows="4" data-f="honoraires" placeholder="Ex. forfait 18 k€, dossier complet, points d’attention…">'+esc(valAt("honoraires"))+'</textarea>',true)+
