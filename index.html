@@ -637,6 +637,9 @@ table.gantt tr.nostf td:first-child{box-shadow:inset 3px 0 0 #f59e0b}
 table.gantt tr.nostf td.today{background-color:color-mix(in srgb,#f59e0b 14%,var(--surface))!important}
 
 @media(min-width:901px){.sttop .kpis-v .kpi{padding:8px 12px!important;min-height:0}.sttop .kpis-v .kpi .v{font-size:19px}.sttop .kpis-v .kpi .s{margin-top:0}.sttop .kpis-v{gap:8px}.sttop .stchart{padding-top:8px;padding-bottom:8px}}
+
+.xlbox{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0}.xlbox h3{margin:0 0 4px}.xlbox p{margin:0 0 10px}
+.gfilt{justify-content:space-between}.gfilt>.btn{margin-left:0}
 </style>
 
 <div class="wrap" id="app"></div>
@@ -892,6 +895,53 @@ function openMDays(id){var m=S.missions.get(id);if(!m)return;var cur=ymOf(new Da
    '<div class="hd"><h2>'+esc(lbl(m))+(m.exercice?' · '+esc(m.exercice):'')+'</h2><button class="btn" data-a="close">Fermer</button></div>'+
    '<div class="mdtop"><div><span>Jours passés</span><b class="num">'+jr(tot.p)+' j</b></div><div><span>Ce mois</span><b class="num">'+jr(tot.c)+' j</b></div><div><span>Prévus</span><b class="num">'+jr(tot.f)+' j</b></div><div><span>Total staffé</span><b class="num">'+jr(T)+' j</b></div>'+(sold?'<div><span>Vendus</span><b class="num">'+jr(sold)+' j</b></div>':'')+'</div>'+
    rows+'<div class="mdfoot"><button class="btn primary" data-a="open" data-id="'+esc(id)+'">Ouvrir la fiche mission</button></div></div></div>';}
+
+/* ---------- Excel du staffing : export de la vue + import qui la complète ---------- */
+function xlStaffing(){var X=new window.ExcelJS.Workbook(),NAVY="FF374151",GREY="FF9CA3AF",EUR='#,##0 "€"',DAYS='#,##0.0';X.creator="Activité IP Box";X.created=new Date();
+  var ml=missionList(),cur=ymOf(new Date()),mo=function(ym){var p=ym.split("-");return new Date(Date.UTC(+p[0],+p[1]-1,1));};
+  var mons=[];S.staffing.forEach(function(x){if(S.missions.has(x.mission))mons.push(x.m);});
+  ml.forEach(function(m){if(m.dateDebut)mons.push(String(m.dateDebut).slice(0,7));if(m.dateFin)mons.push(String(m.dateFin).slice(0,7));});
+  mons=mons.filter(function(v){return /^\d{4}-\d{2}$/.test(v);}).sort();
+  if(!mons.length)mons=yearMonths(UI.year);else{var a0=mons[0],a1=mons[mons.length-1],all=[],c=a0;while(c<=a1||all.length<12){all.push(c);c=addM(c,1);}mons=all;}
+  var F0=9,ws=X.addWorksheet("Vue staffing",{views:[{state:"frozen",ySplit:1,xSplit:2}],properties:{tabColor:{argb:"FF4F8CFF"}}});
+  var cols=[["Client",30],["Exercice",11],["Phase en cours",16],["Consultant",18],["Actifs",8],["CA (€)",13],["Jours prévus",11],["Jours passés",11]].concat(mons.map(function(y){return [mLabel(y),9];})).concat([["Total jours",11]]);
+  ws.columns=cols.map(function(c){return {header:c[0],key:"c"+Math.random(),width:c[1]};});
+  var hr=ws.getRow(1);hr.height=30;hr.eachCell(function(c,i){c.font={bold:true,color:{argb:"FFFFFFFF"}};c.fill={type:"pattern",pattern:"solid",fgColor:{argb:(i>=5&&i<=8)?GREY:NAVY}};c.alignment={vertical:"middle",horizontal:"center",wrapText:true};});
+  mons.forEach(function(y,i){var c=hr.getCell(F0+i);c.value=mo(y);c.numFmt="mmm yy";});
+  var phs=P5.join(","),cs=cons().map(function(c){return c.name;}).join(",");
+  ml.forEach(function(m){var a=missionAll(m.id),pas=0;S.staffing.forEach(function(x){if(x.mission===m.id&&x.m<cur)pas+=+x.days||0;});
+    var dm={};S.staffing.forEach(function(x){if(x.mission===m.id)dm[x.m]=(dm[x.m]||0)+(+x.days||0);});
+    var r=[lbl(m),/^\d{4}$/.test(String(m.exercice||""))?+m.exercice:(m.exercice||null),ph5Of(m),m.consultant?consName(m.consultant):"",(m.assetList||[]).length,a.ca||0,a.days||0,pas].concat(mons.map(function(y){return dm[y]||null;}));
+    var row=ws.addRow(r),n=row.number,L1=ws.getColumn(F0).letter,L2=ws.getColumn(F0+mons.length-1).letter;row.getCell(F0+mons.length).value={formula:"SUM("+L1+n+":"+L2+n+")"};});
+  /* lignes vides prêtes à remplir (nouvelles missions) */
+  for(var k=0;k<40;k++){var rr=ws.addRow([]),n2=rr.number,L1b=ws.getColumn(F0).letter,L2b=ws.getColumn(F0+mons.length-1).letter;rr.getCell(F0+mons.length).value={formula:'IF(COUNT('+L1b+n2+':'+L2b+n2+')=0,"",SUM('+L1b+n2+':'+L2b+n2+'))'};}
+  var last=ws.rowCount;
+  for(var i2=2;i2<=last;i2++){var rw=ws.getRow(i2);
+    rw.getCell(3).dataValidation={type:"list",allowBlank:true,formulae:['"'+phs+'"']};
+    if(cs.length<250)rw.getCell(4).dataValidation={type:"list",allowBlank:true,formulae:['"'+cs+'"']};
+    rw.getCell(6).numFmt=EUR;rw.getCell(7).numFmt=DAYS;rw.getCell(8).numFmt=DAYS;rw.getCell(F0+mons.length).numFmt=DAYS;
+    for(var j=5;j<=8;j++)rw.getCell(j).font={color:{argb:"FF8A8FA8"}};
+    for(var q=0;q<mons.length;q++){var cc=rw.getCell(F0+q);cc.numFmt=DAYS;cc.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFEAF2FF"}};}
+    rw.eachCell({includeEmpty:true},function(c){c.border={bottom:{style:"hair",color:{argb:"FFD0D4E4"}}};});}
+  ws.autoFilter={from:{row:1,column:1},to:{row:last,column:cols.length}};
+  var hp=X.addWorksheet("Mode d’emploi"),T=["Excel du staffing — mode d’emploi","",
+   "• Une ligne = une mission. Colonnes à compléter : Client, Exercice, Phase en cours, Consultant et les jours de chaque mois (cases bleues).",
+   "• Colonnes grises (Actifs, CA, Jours prévus, Jours passés) : informatives, ignorées à l’import.",
+   "• Pour créer une mission : renseigne une ligne vide en bas (Client obligatoire, Consultant nécessaire pour saisir des jours).",
+   "• Phase : "+P5.join(", ")+".",
+   "• L’import crée les missions nouvelles et met à jour les existantes. Une case vide ne change rien ; 0 est ignoré (l’import ne supprime jamais de jours).",
+   "• Les en-têtes de mois doivent rester des dates (ne les retape pas en texte). Tu peux ajouter des colonnes de mois à droite.",
+   "• Un écran de contrôle s’affiche avant toute écriture : rien n’est modifié tant que tu n’as pas confirmé.","",
+   "Consultants connus : "+(cons().map(function(c){return c.name;}).join(", ")||"aucun")];
+  T.forEach(function(t,i){hp.getCell(1+i,1).value=t;});hp.getColumn(1).width=120;hp.getCell(1,1).font={bold:true,size:14};
+  return X;}
+function stExport(){toast("Génération de l’Excel du staffing…");
+  xlLoad().then(function(){return xlStaffing().xlsx.writeBuffer();}).then(function(buf){return window.claude.use("downloads").then(function(d){if(!d){toast("Téléchargement indisponible dans cette vue.");return;}var nm="staffing-ip-box-"+ymOf(new Date())+".xlsx";
+    return d.save({filename:nm,data:buf}).then(function(){toast("Excel prêt : "+nm);});});}).catch(function(e){try{console.error("xlsx",e&&e.stack||e);}catch(x){}toast("Impossible de générer le fichier Excel.");});}
+function openStXl(){var ml=missionList(),nm=ml.length;
+  modal.innerHTML='<div class="overlay" data-a="closeov"><div class="panel" role="dialog" aria-modal="true" aria-label="Excel du staffing"><div class="hd"><h2>Excel du staffing</h2><button class="btn" data-a="close">Fermer</button></div>'+
+   '<div class="xlbox"><h3>Exporter</h3><p class="small muted">Télécharge la vue du staffing : une ligne par mission (client, exercice, phase en cours, consultant, nombre d’actifs, CA, jours prévus et passés) et une colonne par mois. Des lignes vides sont ajoutées pour créer de nouvelles missions.</p><div class="tools"><button class="btn primary" data-a="stexport">Télécharger l’Excel ('+nm+' mission'+(nm>1?'s':'')+')</button></div></div>'+
+   '<div class="xlbox"><h3>Importer</h3><p class="small muted">Charge l’Excel complété : les missions nouvelles sont créées, les phases, consultants et jours renseignés sont mis à jour. Un écran de contrôle s’affiche avant toute écriture, et rien n’est supprimé.</p><div class="tools"><button class="btn" data-a="stimport"'+(CAN?'':' disabled')+'>Choisir un fichier .xlsx</button></div></div></div></div>';}
 function labelTables(){
   app.querySelectorAll("table").forEach(function(t){
     if(t.classList.contains("gantt")||UI.tab==="staffing")return;t.classList.add("stack");
@@ -1174,7 +1224,7 @@ function vStaffing(){
   var stf={};S.staffing.forEach(function(x){if((+x.days||0)>0)stf[x.mission]=1;});
   var pf=P5.indexOf(UI.pf)>=0?UI.pf:"all",ns=!!UI.ns,cnt={},nns=0;ml.forEach(function(m){var k=ph5Of(m);cnt[k]=(cnt[k]||0)+1;if(!stf[m.id])nns++;});
   var fb='<div class="hd noprint gfilt"><div class="seg" role="group" aria-label="Filtrer par phase"><button data-a="pf" data-v="all" aria-pressed="'+(pf==="all")+'">Toutes les phases <small>'+ml.length+'</small></button>'+P5.map(function(x){return '<button data-a="pf" data-v="'+x+'" aria-pressed="'+(pf===x)+'">'+x+' <small>'+(cnt[x]||0)+'</small></button>';}).join("")+'</div>'+
-    '<button class="btn'+(ns?' primary':'')+'" data-a="nsf" aria-pressed="'+ns+'" title="Missions sans aucun jour staffé">Non staffées <small>'+nns+'</small></button></div>';
+    '<button class="btn'+(ns?' primary':'')+'" data-a="nsf" aria-pressed="'+ns+'" title="Missions sans aucun jour staffé">Non staffées <small>'+nns+'</small></button><button class="btn" data-a="stxl" title="Exporter la vue en Excel ou importer un Excel qui la complète">Excel · export / import</button></div>';
   var h=fb+'<div class="hd">'+monthNav()+'</div>';
   return h+gantt(sel,ms,ml.filter(function(m){return (pf==="all"||ph5Of(m)===pf)&&(!ns||!stf[m.id]);}),cl,ml.length);}
 function mOut(m,ym){return !!((m.dateDebut&&ym<m.dateDebut.slice(0,7))||(m.dateFin&&ym>m.dateFin.slice(0,7)));}
@@ -1925,6 +1975,32 @@ function iPlan(wb){
       var doc={mission:mid,c:cc,m:ym,days:v,by:me,at:now};if(ph)doc.ph=ph[1];
       P.writes.push({k:"s",id:key,doc:doc,isNew:ex.length?0:1,del:ex.map(function(e){return e[0];}).filter(function(x){return x!==key;})});
       add(ssh,r._n,lab2,ex.length?"upd":"new",ex.length?jr(cur)+" → "+jr(v)+" j"+by(ex[0][1]):jr(v)+" j");});}
+
+  /* ---- Vue staffing (Excel du staffing) : crée/complète les missions et leurs jours ---- */
+  var vsh=sh("Vue staffing"),wsv=iSheet(wb,["vue staffing"]);
+  if(wsv){var hv={},vcol=[];wsv.getRow(1).eachCell({includeEmpty:false},function(c,i){var v=iCv(c),k=iNz(v);if(k==="client"||k==="exercice"||k==="consultant"){hv[k]=i;return;}if(k==="phase en cours"||k==="phase"){hv.phase=i;return;}var ym=(v instanceof Date||/^\d{4}-\d{2}/.test(String(v)))?iMonth(v):"";if(ym)vcol.push([i,ym]);});
+    P.found++;if(!hv.client){add(vsh,0,"(onglet)","err","Colonne manquante : Client");}else{
+    var P5X={"en audit":"Audit","chiffre":"Valorisation","justifie":"Justification"};
+    wsv.eachRow({includeEmpty:false},function(row,n){if(n===1)return;var cl=iStr(iCv(row.getCell(hv.client)));if(!cl)return;
+      var ex0=hv.exercice?iStr(iCv(row.getCell(hv.exercice))).replace(/\.0+$/,""):"",ex=iEx(ex0),err=[],lab=cl+(ex0?" · "+ex0:"");if(ex===undefined){err.push("Exercice invalide « "+ex0+" »");ex="";}
+      var phr=hv.phase?iStr(iCv(row.getCell(hv.phase))):"",p5=null;if(phr){p5=iPick(phr,P5);if(!p5)p5=P5X[iNz(phr)]||null;if(!p5)err.push("Phase inconnue « "+phr+" »");}
+      var cn=hv.consultant?iStr(iCv(row.getCell(hv.consultant))):"",cid=iConsId(cn);if(cid===undefined)err.push("Consultant inconnu « "+cn+" »");
+      var cells=[];vcol.forEach(function(mc){var v=iCv(row.getCell(mc[0]));if(v===""||v==null)return;var dN=iNum(v);if(dN===null||isNaN(dN)||dN<0){err.push("Jours invalides en "+mLabel(mc[1]));return;}if(dN>31){err.push("Jours > 31 en "+mLabel(mc[1]));return;}cells.push([mc[1],Math.round(dN*2)/2]);});
+      if(err.length){add(vsh,n,lab,"err",err.join(" ; "));return;}
+      var id=mk[iNz(cl)+"|"+ex];if(!id&&ex===""){var l0=mByName[iNz(cl)]||[];if(l0.length===1)id=l0[0];else if(l0.length>1){add(vsh,n,lab,"err","Plusieurs missions pour « "+cl+" » : renseigne l’exercice");return;}}
+      var notes=[],isNew=false;
+      if(id){var old=MX[id],out=Object.assign({},old);if(p5&&p5!==ph5Of(old)){ph5Apply(out,p5);notes.push("phase "+ph5Of(old)+" → "+p5);}
+        if(cid&&cid!==old.consultant){out.consultant=cid;notes.push("consultant → "+consName(cid));}
+        if(notes.length){out.by=me;out.at=now;touchM(id,out);}}
+      else{isNew=true;var nid="m"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+P.writes.length,nd=Object.assign({client:cl,name:cl,exercice:ex,phase:"En audit",consultant:cid||"",statut:"A lancer",credits:[],assets:"",assetList:[],models:[],segmentation:"Non défini"},{by:me,at:now});
+        if(p5)ph5Apply(nd,p5);MX[nid]=nd;mk[iNz(cl)+"|"+ex]=nid;reg(nid);var wn={k:"m",id:nid,doc:nd,isNew:1};P.writes.push(wn);mwr[nid]=wn;id=nid;notes.push("nouvelle mission");}
+      var mm=MX[id],cc=mm.consultant||"",nDays=0,miss=false;
+      cells.forEach(function(c){if(!cc){miss=true;return;}var ym=c[0],v=c[1];if(v===0)return;var ex2=S.missions.has(id)?cellDocs(id,"__m",ym):[],cur=ex2.reduce(function(a,e){return a+(+e[1].days||0);},0);if(ex2.length&&cur===v)return;
+        var key=skey(id,cc,ym),doc={mission:id,c:cc,m:ym,days:v,by:me,at:now},pn=ph5Of(mm);if(["Audit","Valorisation","Justification"].indexOf(pn)>=0)doc.ph=pn;
+        P.writes.push({k:"s",id:key,doc:doc,isNew:ex2.length?0:1,del:ex2.map(function(e){return e[0];}).filter(function(x){return x!==key;})});nDays++;});
+      if(miss){add(vsh,n,lab,"err","Aucun consultant sur la mission : renseigne la colonne Consultant pour saisir des jours");P.writes=P.writes.filter(function(w){return !(w.k==="m"&&w.id===id&&isNew);});return;}
+      if(nDays)notes.push(nDays+" mois de jours");
+      add(vsh,n,lab,isNew?"new":(notes.length?"upd":"same"),notes.join(" · "));});}}
   /* ---- Contrôles fiscaux ---- */
   var csh=sh("Contrôles fiscaux"),rc=iRows(iSheet(wb,["controles fiscaux","suivi cf"]),["Client"]),cfx={};
   var cfKey=function(c,d){return iNz(c)+"|"+d;};S.cf.forEach(function(x,id){cfx[cfKey(x.client,x.dateNotif||x.echeance||"")]=id;});
@@ -2364,6 +2440,9 @@ document.addEventListener("click",function(e){
   else if(a==="mprev"||a==="mnext"){var k=a==="mprev"?-1:1,st=isMobile()?2:3;UI.start=addM(UI.start,k*st);if(UI.end)UI.end=addM(UI.end,k*st);store("ipbox.start",UI.start);store("ipbox.end",UI.end||"");render();}
   else if(a==="mtoday"){UI.start=addM(ymOf(new Date()),-2);UI.end="";store("ipbox.start",UI.start);store("ipbox.end","");render();}
   else if(a==="gnadd")gNewSave();
+  else if(a==="stxl")openStXl();
+  else if(a==="stexport")stExport();
+  else if(a==="stimport"){closeModal();importPick();}
   else if(a==="pf"){UI.pf=t.dataset.v;render();}
   else if(a==="nsf"){UI.ns=!UI.ns;render();}
   else if(a==="gtog"){UI.collapsed[t.dataset.id]=!UI.collapsed[t.dataset.id];render();}
