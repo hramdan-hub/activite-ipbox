@@ -2202,12 +2202,84 @@ var PDFURL="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"
 function rpLoadPdf(){return new Promise(function(res,rej){if(window.jspdf)return res();var s=document.createElement("script");s.src=PDFURL;s.onload=function(){window.jspdf?res():rej(new Error("lib"));};s.onerror=function(){rej(new Error("lib"));};document.head.appendChild(s);});}
 function rpSlideImg(html,W,H){return new Promise(function(res,rej){var svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'"><foreignObject width="'+W+'" height="'+H+'"><div xmlns="http://www.w3.org/1999/xhtml" style="width:'+W+'px;height:'+H+'px"><style>'+RSLCSS+'</style>'+html+'</div></foreignObject></svg>',
   im=new Image();im.onload=function(){try{var c=document.createElement("canvas");c.width=W;c.height=H;var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,W,H);x.drawImage(im,0,0,W,H);res(c.toDataURL("image/jpeg",.92));}catch(e){rej(e);}};im.onerror=function(){rej(new Error("img"));};im.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);});}
-function rpPdf(o){var W=1920,H=1080,sh=rpPptx(o,rpRec()).slides.map(rpSlideHtml),J=window.jspdf.jsPDF,doc=new J({orientation:"landscape",unit:"px",format:[W,H],compress:true,hotfixes:["px_scaling"]});
-  return sh.reduce(function(p,h,i){return p.then(function(){return rpSlideImg(h,W,H);}).then(function(d){if(i)doc.addPage([W,H],"landscape");doc.addImage(d,"JPEG",0,0,W,H);});},Promise.resolve()).then(function(){return doc.output("blob");});}
+function rpLoadAt(){return new Promise(function(res,rej){var U=["https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js","https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"],i=0;(function nx(){if(window.jspdf&&window.jspdf.jsPDF.API.autoTable)return res();if(i>=U.length)return rej(new Error("lib"));var s=document.createElement("script");s.src=U[i++];s.onload=nx;s.onerror=nx;document.head.appendChild(s);})();});}
+/* PDF du rapport : page de garde puis rapport A4 portrait en couleur */
+function rpPdf(o){
+  var html=rpBuild(o,false),dom=new DOMParser().parseFromString(html,"text/html"),root=dom.querySelector(".pg")||dom.body,J=window.jspdf.jsPDF;
+  var svgs=[].slice.call(root.querySelectorAll("svg")),IMG=new Map();
+  return Promise.all(svgs.map(function(s){return rpSvgPng(s).then(function(x){if(x)IMG.set(s,x);});})).then(function(){
+  var doc=new J({unit:"mm",format:"a4",orientation:"portrait",compress:true}),PW=210,PH=297,M=14,CW=182,TOP=20,BOT=PH-16,y=0,started=false,hdone={};
+  var NAVY=[30,41,59],ACC=[79,70,229],TEAL=[13,148,136],AMB=[217,119,6],ROSE=[225,29,72],GREY=[100,116,139],CY=[ACC,TEAL,AMB,ROSE];
+  var mix=function(c,k){return c.map(function(v){return Math.round(v+(255-v)*k);});};
+  var LV={o:[5,150,105],w:[217,119,6],d:[220,38,38],n:[79,70,229]},PILL={b:[37,99,235],rd:[220,38,38],g:[5,150,105],n:[100,116,139],a:[217,119,6]};
+  function T(s){return String(s==null?"":s).replace(/[  ]/g," ").replace(/\s+/g," ").trim().replace(/[^\u0000-ÿ‘’“”–—•€…]/g,"-");}
+  function tx(n){return T(n.textContent);}
+  var h1=root.querySelector("h1"),tag=root.querySelector(".cover .tag"),eds=root.querySelectorAll(".cover .sub"),ed=eds.length?eds[eds.length-1]:null,title=h1?tx(h1):"Rapport d’activité "+o.year;
+  var toc=[].slice.call(root.querySelectorAll(".cover .toc li")).map(tx);
+  /* page de garde */
+  doc.setFillColor.apply(doc,NAVY);doc.rect(0,0,PW,PH,"F");
+  try{doc.setGState(new doc.GState({opacity:.22}));doc.setFillColor.apply(doc,ACC);doc.circle(196,34,78,"F");doc.setFillColor.apply(doc,TEAL);doc.circle(18,PH-30,52,"F");doc.setGState(new doc.GState({opacity:1}));}catch(e){}
+  CY.forEach(function(c,i){doc.setFillColor.apply(doc,c);doc.rect(i*PW/4,PH-5,PW/4,5,"F");});
+  doc.setTextColor(165,180,252);doc.setFont("helvetica","bold");doc.setFontSize(11);doc.text("ACTIVITÉ IP BOX",M+4,70,{charSpace:1.6});
+  doc.setFillColor.apply(doc,ACC);doc.rect(M+4,75,22,1.6,"F");
+  doc.setTextColor(255,255,255);doc.setFontSize(36);var tl=doc.splitTextToSize(T(title),CW-20);doc.text(tl,M+4,96);
+  var ty=96+tl.length*14+4;
+  if(tag){var st=T(tag.textContent);doc.setFontSize(10);var tw=doc.getTextWidth(st)+10;doc.setFillColor.apply(doc,TEAL);doc.roundedRect(M+4,ty,tw,8,4,4,"F");doc.setTextColor(255,255,255);doc.text(st,M+9,ty+5.6);}
+  if(ed){doc.setFont("helvetica","normal");doc.setFontSize(10);doc.setTextColor(203,213,225);doc.text(T(ed.textContent),M+4,ty+17);}
+  if(toc.length){var cy=PH-30-toc.length*9;doc.setFont("helvetica","bold");doc.setFontSize(9);doc.setTextColor(165,180,252);doc.text("AU PROGRAMME",M+4,cy-8,{charSpace:1.2});
+    toc.forEach(function(t,i){var yy=cy+i*9;doc.setFillColor.apply(doc,CY[i%4]);doc.circle(M+7,yy-1.3,3.2,"F");doc.setTextColor(255,255,255);doc.setFontSize(8);doc.text(String(i+1),M+7,yy,{align:"center"});doc.setFontSize(11);doc.setFont("helvetica","normal");doc.text(t,M+14,yy);doc.setFont("helvetica","bold");});}
+  /* pages courantes */
+  function head(){var p=doc.internal.getCurrentPageInfo().pageNumber;if(p===1||hdone[p])return;hdone[p]=1;doc.setFillColor.apply(doc,ACC);doc.rect(0,0,PW,8,"F");doc.setFillColor.apply(doc,TEAL);doc.rect(0,0,PW*0.18,8,"F");doc.setFont("helvetica","bold");doc.setFontSize(7.5);doc.setTextColor(255,255,255);doc.text("ACTIVITÉ IP BOX",M,5.3,{charSpace:.8});doc.setFont("helvetica","normal");doc.text(T(title)+(tag?"  ·  "+T(tag.textContent):""),PW-M,5.3,{align:"right"});}
+  function page(){doc.addPage();head();y=TOP;started=true;}
+  function ensure(h){if(!started)page();else if(y+h>BOT)page();}
+  function para(s,fs,col,st,w,lh){lh=lh||fs*0.5;doc.setFont("helvetica",st||"normal");doc.setFontSize(fs);doc.setTextColor.apply(doc,col);var L=doc.splitTextToSize(s,w||CW);ensure(L.length*lh);doc.text(L,M,y+lh*0.75);y+=L.length*lh+1.5;}
+  var occ=false,done=[],secN=0;
+  function table(t){var hd=[],bd=[],ft=[],ncol=0;
+    [].slice.call(t.querySelectorAll("tr")).forEach(function(tr){var par=tr.parentNode.tagName,row=[].slice.call(tr.children).map(function(c){var cs={},tt=tx(c),right=/(^|\s)r(\s|$)/.test(c.className||""),ctr=/(^|\s)c(\s|$)/.test(c.className||"");
+        if(right)cs.halign="right";else if(ctr)cs.halign="center";
+        if(par==="TBODY"){var pl=c.querySelector(".pl");if(pl){var k=(pl.className||"").split(/\s+/).filter(function(x){return PILL[x];})[0];if(k){cs.textColor=PILL[k];cs.fontStyle="bold";}}
+          var m=/^(\d+) %$/.exec(tt);if(occ&&m){var v=+m[1];cs.fillColor=v<50?[254,243,199]:v<=85?[219,234,254]:v<=105?[209,250,229]:[254,226,226];}
+          if(c.querySelector("b")&&!pl&&!right)cs.fontStyle="bold";}
+        var o2={content:tt,styles:cs},sp=+c.getAttribute("colspan")||1;if(sp>1)o2.colSpan=sp;return o2;});
+      ncol=Math.max(ncol,row.length);(par==="THEAD"?hd:par==="TFOOT"?ft:bd).push(row);});
+    if(!hd.length&&bd.length)hd.push(bd.shift().map(function(c){return {content:c.content,styles:{}};}));
+    ensure(24);
+    doc.autoTable({startY:y,margin:{left:M,right:M,top:TOP,bottom:16},head:hd,body:bd,foot:ft.length?ft:undefined,showFoot:"lastPage",theme:"grid",
+      styles:{font:"helvetica",fontSize:ncol>9?7:8.2,cellPadding:ncol>9?1.2:1.7,lineColor:[226,232,240],lineWidth:.1,textColor:NAVY,overflow:"linebreak",valign:"middle"},
+      headStyles:{fillColor:ACC,textColor:255,fontStyle:"bold",lineColor:ACC},footStyles:{fillColor:[238,240,255],textColor:NAVY,fontStyle:"bold"},alternateRowStyles:{fillColor:[248,249,253]},
+      didDrawPage:function(){head();}});
+    y=doc.lastAutoTable.finalY+6;}
+  function walk(n){var tg=n.tagName,cl=(n.getAttribute&&n.getAttribute("class"))||"";
+    if(tg==="H1"||cl==="foot"||cl==="cover")return;
+    if(tg==="H2"){if(!(!secN&&started&&y<150))page();else y+=6;secN++;var t=T(tx(n));doc.setFillColor.apply(doc,ACC);doc.roundedRect(M,y,CW,12,2,2,"F");doc.setFillColor.apply(doc,TEAL);doc.roundedRect(M,y,3.2,12,1.5,1.5,"F");doc.setFont("helvetica","bold");doc.setFontSize(14);doc.setTextColor(255,255,255);doc.text(t,M+8,y+8);y+=19;occ=false;return;}
+    if(tg==="H3"){var t3=T(tx(n));occ=/occupation/i.test(t3);var nx=n.nextElementSibling;ensure(nx&&/^svg$/i.test(nx.tagName)?62:30);doc.setFillColor.apply(doc,TEAL);doc.rect(M,y-0.2,2.2,5.4,"F");doc.setFont("helvetica","bold");doc.setFontSize(11);doc.setTextColor.apply(doc,NAVY);doc.text(t3,M+5,y+4);y+=9;return;}
+    if(tg==="UL"){[].slice.call(n.children).forEach(function(li){var c=LV[li.getAttribute("class")]||LV.n;doc.setFont("helvetica","normal");doc.setFontSize(9);var L=doc.splitTextToSize(tx(li),CW-10),h=L.length*4.3+4;ensure(h+2);
+        doc.setFillColor.apply(doc,mix(c,.9));doc.roundedRect(M,y,CW,h,1.5,1.5,"F");doc.setFillColor.apply(doc,c);doc.rect(M,y,2,h,"F");doc.setTextColor.apply(doc,NAVY);doc.text(L,M+6,y+5);y+=h+2;});y+=3;return;}
+    if(tg==="TABLE"){table(n);return;}
+    if(tg==="svg"||tg==="SVG"){var im=IMG.get(n);if(!im)return;var w=CW,h2=w*im.h/im.w;if(h2>70){h2=70;w=h2*im.w/im.h;}ensure(h2+4);doc.addImage(new Uint8Array(im.buf),"PNG",M,y,w,h2,undefined,"FAST");y+=h2+5;return;}
+    if(cl==="kp"){var ks=[].slice.call(n.children),per=3,w3=(CW-(per-1)*4)/per;
+      for(var i=0;i<ks.length;i+=per){ensure(26);ks.slice(i,i+per).forEach(function(k,j){var p=function(c){var e=k.querySelector("."+c);return e?T(e.textContent):"";},x=M+j*(w3+4),col=CY[(i+j)%4];
+          doc.setFillColor.apply(doc,mix(col,.92));doc.roundedRect(x,y,w3,23,2,2,"F");doc.setFillColor.apply(doc,col);doc.rect(x,y+2,1.6,19,"F");
+          doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.setTextColor.apply(doc,GREY);doc.text(doc.splitTextToSize(p("l"),w3-8)[0]||"",x+5,y+5.5);
+          doc.setFont("helvetica","bold");doc.setFontSize(15);doc.setTextColor.apply(doc,col);doc.text(doc.splitTextToSize(p("v"),w3-8)[0]||"",x+5,y+13);
+          doc.setFont("helvetica","normal");doc.setFontSize(6.8);doc.setTextColor.apply(doc,GREY);doc.text(doc.splitTextToSize(p("s"),w3-8).slice(0,2),x+5,y+17.5);});y+=27;}
+      y+=2;return;}
+    if(cl==="hb"){if(done.indexOf(n)>=0)return;var run=[],q=n;while(q&&(q.getAttribute("class")||"")==="hb"){run.push(q);done.push(q);q=q.nextElementSibling;}
+      var vals=run.map(function(e){var b=e.querySelector("b");return parseFloat(String(b?b.textContent:"0").replace(/[^\d,.-]/g,"").replace(",","."))||0;}),mx=Math.max.apply(null,vals.concat([1]));
+      run.forEach(function(e,i){ensure(7);var sp=e.querySelector("span"),b=e.querySelector("b"),col=CY[i%4],bx=M+68,bw=CW-68-18;
+        doc.setFont("helvetica","normal");doc.setFontSize(8.5);doc.setTextColor.apply(doc,NAVY);doc.text(doc.splitTextToSize(T(sp?sp.textContent:""),64)[0]||"",M,y+4);
+        doc.setFillColor(238,241,247);doc.roundedRect(bx,y+0.8,bw,4,2,2,"F");if(vals[i]>0){doc.setFillColor.apply(doc,col);doc.roundedRect(bx,y+0.8,Math.max(3,bw*vals[i]/mx),4,2,2,"F");}
+        doc.setFont("helvetica","bold");doc.text(T(b?b.textContent:""),M+CW,y+4,{align:"right"});y+=7;});y+=3;return;}
+    if(cl==="sub"){para(tx(n),8,GREY,"italic");return;}
+    if(n.children&&n.children.length){[].slice.call(n.children).forEach(walk);return;}
+    var t4=tx(n);if(t4)para(t4,9,NAVY);}
+  [].slice.call(root.children).forEach(walk);
+  var N=doc.getNumberOfPages();for(var p=2;p<=N;p++){doc.setPage(p);doc.setDrawColor(226,232,240);doc.setLineWidth(.2);doc.line(M,PH-11,PW-M,PH-11);doc.setFont("helvetica","normal");doc.setFontSize(7.5);doc.setTextColor.apply(doc,GREY);doc.text("Activité IP Box · "+T(ed?ed.textContent:""),M,PH-6.5);doc.text("Page "+(p-1)+" / "+(N-1),PW-M,PH-6.5,{align:"right"});}
+  return doc.output("blob");});}
 function rpDownloadPdf(){toast("Génération du PDF…");
-  rpLoadPdf().then(function(){return rpPdf(RP);}).then(function(blob){
+  rpLoadPdf().then(rpLoadAt).then(function(){return rpPdf(RP);}).then(function(blob){
     return window.claude.use("downloads").then(function(d){if(!d){toast("Téléchargement indisponible dans cette vue.");return;}var nm="rapport-ip-box-"+RP.year+"-"+new Date().toISOString().slice(0,10)+".pdf";
-      return d.save({filename:nm,data:blob}).then(function(){toast("PDF prêt : "+nm);});});}).catch(function(e){try{console.error("pdf",e&&e.stack||e);}catch(x){}toast("Impossible de générer le PDF dans ce navigateur. Utilise l’export HTML puis Imprimer.");});}
+      return d.save({filename:nm,data:blob}).then(function(){toast("PDF prêt : "+nm);});});}).catch(function(e){try{console.error("pdf",e&&e.stack||e);}catch(x){}toast("Impossible de générer le PDF dans ce navigateur.");});}
 var RPD=null,PPTURL="https://cdnjs.cloudflare.com/ajax/libs/pptxgenjs/3.12.0/pptxgen.bundle.js";
 function rpLoadPptx(){return new Promise(function(res,rej){if(window.PptxGenJS)return res();var s=document.createElement("script");s.src=PPTURL;s.onload=function(){window.PptxGenJS?res():rej(new Error("lib"));};s.onerror=function(){rej(new Error("lib"));};document.head.appendChild(s);});}
 function rpPptx(o,PM){rpBuild(o,false);var D=RPD,P=PM||new window.PptxGenJS(),n=0;
@@ -2329,7 +2401,7 @@ function rpSet(t){var k=t.dataset.rp;if(!RP)return;if(t.type==="checkbox")RP[k]=
 /* ---------- Rapport au format Excel (une feuille par vue) ---------- */
 function rpSvgPng(svg){return new Promise(function(res){try{var vb=(svg.getAttribute("viewBox")||"0 0 760 190").split(/\s+/).map(Number),W=vb[2]||760,H=vb[3]||190,c=svg.cloneNode(true);c.setAttribute("xmlns","http://www.w3.org/2000/svg");c.setAttribute("width",W*2);c.setAttribute("height",H*2);c.setAttribute("font-family","Calibri, Arial, sans-serif");
     var im=new Image();im.onload=function(){try{var cv=document.createElement("canvas");cv.width=W*2;cv.height=H*2;var g=cv.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,cv.width,cv.height);g.drawImage(im,0,0,cv.width,cv.height);cv.toBlob(function(b){if(!b)return res(null);b.arrayBuffer().then(function(buf){res({buf:buf,w:W,h:H});});},"image/png");}catch(e){res(null);}};im.onerror=function(){res(null);};
-    im.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(new XMLSerializer().serializeToString(c));}catch(e){res(null);}});}
+    im.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(new XMLSerializer().serializeToString(c).replace(/#334155/gi,"#4F46E5").replace(/(<rect[^>]*fill=")#(?:64748B|6b7685)"/gi,'$1#0D9488"'));}catch(e){res(null);}});}
 function rpXlsx(o){
   var X=window.ExcelJS,wb=new X.Workbook(),html=rpBuild(o,false),dom=new DOMParser().parseFromString(html,"text/html"),root=dom.querySelector(".pg")||dom.body;
   var ws=null,r=1,W=[],INK="FF1F2937",LINE={style:"thin",color:{argb:"FFD9DFE8"}};
