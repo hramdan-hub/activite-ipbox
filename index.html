@@ -2321,12 +2321,15 @@ function rpModal(){var cy=new Date().getFullYear(),ys=[];for(var i=cy-2;i<=cy+2;
    '<div class="fld"><label>Vues à inclure</label><div class="rpck">'+RPSEC.map(function(x){return '<label class="ck"><input type="checkbox" data-rp="'+x[0]+'"'+(RP[x[0]]?' checked':'')+'> '+x[1]+'</label>';}).join("")+'</div></div>'+
       '<div class="fld rpnote"><label>Commentaire en tête du rapport (facultatif)</label><textarea data-rp="note" placeholder="Ex. : faits marquants, décisions attendues…">'+esc(RP.note)+'</textarea></div></div>'+
    '<iframe id="rpf" class="rpframe" title="Aperçu du rapport"></iframe><div id="rps" class="rps" hidden></div>'+
-   '<div class="bar"><span class="small muted">Excel : une feuille par vue cochée. PDF : le rapport en diapositives.</span><div class="tools"><button class="btn" data-a="close">Fermer</button><button class="btn" data-a="exportxlsx" title="Sauvegarde complète : missions, staffing, actifs, CF, prospects">Export Excel (données)</button><button class="btn" data-a="rppdf">Télécharger en PDF</button><button class="btn primary" data-a="rpxlsx" title="Une feuille par vue sélectionnée">Télécharger en Excel</button></div></div></div></div>';rpPreview();}
+   '<div class="bar"><span class="small muted">Excel : une feuille par vue cochée. PDF : le rapport en diapositives.</span><div class="tools"><button class="btn" data-a="close">Fermer</button><button class="btn" data-a="rppdf">Télécharger en PDF</button><button class="btn primary" data-a="rpxlsx" title="Une feuille par vue sélectionnée">Télécharger en Excel</button></div></div></div></div>';rpPreview();}
 function rpPreview(){var f=document.getElementById("rpf"),v=document.getElementById("rps");if(!f||!v||!RP)return;var sl=RP.view==="slides";f.hidden=sl;v.hidden=!sl;
   if(sl){try{RP.sh=rpPptx(RP,rpRec()).slides.map(rpSlideHtml);rpSlidesView();}catch(e){v.innerHTML='<p style="padding:20px">Impossible de générer l’aperçu des diapositives : '+esc(e.message)+'</p>';}return;}
   try{f.srcdoc=rpBuild(RP,false);}catch(e){f.srcdoc='<p style="font:14px sans-serif;padding:20px">Impossible de générer l’aperçu : '+esc(e.message)+'</p>';}}
 function rpSet(t){var k=t.dataset.rp;if(!RP)return;if(t.type==="checkbox")RP[k]=t.checked;else if(k==="year")RP.year=+t.value;else RP[k]=t.value;clearTimeout(RPT);RPT=setTimeout(rpPreview,k==="note"?350:0);}
 /* ---------- Rapport au format Excel (une feuille par vue) ---------- */
+function rpSvgPng(svg){return new Promise(function(res){try{var vb=(svg.getAttribute("viewBox")||"0 0 760 190").split(/\s+/).map(Number),W=vb[2]||760,H=vb[3]||190,c=svg.cloneNode(true);c.setAttribute("xmlns","http://www.w3.org/2000/svg");c.setAttribute("width",W*2);c.setAttribute("height",H*2);c.setAttribute("font-family","Calibri, Arial, sans-serif");
+    var im=new Image();im.onload=function(){try{var cv=document.createElement("canvas");cv.width=W*2;cv.height=H*2;var g=cv.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,cv.width,cv.height);g.drawImage(im,0,0,cv.width,cv.height);cv.toBlob(function(b){if(!b)return res(null);b.arrayBuffer().then(function(buf){res({buf:buf,w:W,h:H});});},"image/png");}catch(e){res(null);}};im.onerror=function(){res(null);};
+    im.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(new XMLSerializer().serializeToString(c));}catch(e){res(null);}});}
 function rpXlsx(o){
   var X=window.ExcelJS,wb=new X.Workbook(),html=rpBuild(o,false),dom=new DOMParser().parseFromString(html,"text/html"),root=dom.querySelector(".pg")||dom.body;
   var ws=null,r=1,W=[],INK="FF1F2937",LINE={style:"thin",color:{argb:"FFD9DFE8"}};
@@ -2348,27 +2351,31 @@ function rpXlsx(o){
   function table(t){var trs=[].slice.call(t.querySelectorAll("tr"));trs.forEach(function(tr,k){var cells=[].slice.call(tr.children).map(tx),head=tr.parentNode.tagName==="THEAD",foot=tr.parentNode.tagName==="TFOOT";
       var ex=[];[].slice.call(tr.children).forEach(function(c,i){ex.push(cells[i]);var sp=(+c.getAttribute("colspan"))||1;for(var j=1;j<sp;j++)ex.push("");});
       row(ex,head?{bold:true,color:"FFFFFFFF",fill:INK,raw:true}:foot?{bold:true,fill:"FFF1F5F9",border:true}:{border:true});});r++;}
+  function chart(svg){var im=IMG.get(svg);if(!im)return false;var w=Math.min(720,im.w),h=Math.round(w*im.h/im.w),id=wb.addImage({buffer:im.buf,extension:"png"});ws.addImage(id,{tl:{col:0,row:r-1},ext:{width:w,height:h}});r+=Math.ceil(h/20)+1;return true;}
   function bars(svg){var lab={},val={},ord=[];[].slice.call(svg.querySelectorAll("text")).forEach(function(t){var fs=t.getAttribute("font-size"),x=t.getAttribute("x");if(fs==="10.5"){lab[x]=tx(t);ord.push(x);}else if(fs==="10")val[x]=tx(t);});
     ord=ord.filter(function(x){return val[x]!=null;});if(!ord.length)return;row(["Période","Valeur"],{bold:true,color:"FFFFFFFF",fill:INK,raw:true});ord.forEach(function(x){row([lab[x],val[x]||""],{border:true});});r++;}
+  var hb=null;function hbEnd(){if(hb&&hb.b>=hb.a){try{ws.addConditionalFormatting({ref:"B"+hb.a+":B"+hb.b,rules:[{type:"dataBar",priority:1,cfvo:[{type:"num",value:0},{type:"max"}],color:{argb:"FF334155"},gradient:false}]});}catch(e){}}hb=null;r++;}
   function walk(n){var tg=n.tagName,cl=(n.getAttribute&&n.getAttribute("class"))||"";
     if(tg==="H1"||cl==="foot"||cl==="cover")return;
     if(tg==="H2"){var t=tx(n).replace(/^\d+\.\s*/,""),f=RPSEC.filter(function(x){return x[2]===t;})[0];sheet(f?f[1]:t);row([t],{bold:true,size:15});r++;return;}
     if(tg==="H3"){gap();row([tx(n)],{bold:true,size:12});return;}
     if(tg==="UL"){[].slice.call(n.children).forEach(function(li){row([LEV[li.getAttribute("class")]||"Info",tx(li)],{border:true});});r++;return;}
     if(tg==="TABLE"){table(n);return;}
-    if(tg==="svg"||tg==="SVG"){bars(n);return;}
+    if(tg==="svg"||tg==="SVG"){chart(n);bars(n);return;}
     if(cl==="kp"){row(["Indicateur","Valeur","Détail"],{bold:true,color:"FFFFFFFF",fill:INK,raw:true});[].slice.call(n.children).forEach(function(k){var p=function(c){var e=k.querySelector("."+c);return e?tx(e):"";};row([p("l"),p("v"),p("s")],{border:true});});r++;return;}
-    if(cl==="hb"){var sp=n.querySelector("span"),b=n.querySelector("b");row([sp?tx(sp):"",b?tx(b):""],{border:true});return;}
+    if(cl==="hb"){var sp=n.querySelector("span"),b=n.querySelector("b");if(!hb)hb={a:r};row([sp?tx(sp):"",b?tx(b):""],{border:true});hb.b=r-1;if(!(n.nextElementSibling&&(n.nextElementSibling.getAttribute("class")||"")==="hb"))hbEnd();return;}
     if(cl==="sub"){row([tx(n)],{italic:true,color:"FF6B7685"});return;}
     if(n.children&&n.children.length){[].slice.call(n.children).forEach(walk);return;}
     var t2=tx(n);if(t2)row([t2]);}
+  var IMG=new Map(),svgs=[].slice.call(root.querySelectorAll("svg"));
+  return Promise.all(svgs.map(function(s){return rpSvgPng(s).then(function(x){if(x)IMG.set(s,x);});})).then(function(){
   sheet("Rapport");
   var h1=root.querySelector("h1"),tag=root.querySelector(".cover .tag"),ed=root.querySelector(".cover .sub:last-child");
   row([h1?tx(h1):"Rapport d’activité"],{bold:true,size:17});row(["Périmètre",tag?tx(tag):""],{border:true});row(["Édition",ed&&ed!==tag?tx(ed):""],{border:true});
   r++;[].slice.call(root.children).forEach(walk);
-  fit();return wb;}
+  fit();return wb;});}
 function rpDownloadXlsx(){toast("Génération de l’Excel du rapport…");
-  xlLoad().then(function(){return rpXlsx(RP).xlsx.writeBuffer();}).then(function(buf){return window.claude.use("downloads").then(function(d){if(!d){toast("Téléchargement indisponible dans cette vue.");return;}var n="rapport-ip-box-"+RP.year+"-"+new Date().toISOString().slice(0,10)+".xlsx";
+  xlLoad().then(function(){return rpXlsx(RP);}).then(function(wb){return wb.xlsx.writeBuffer();}).then(function(buf){return window.claude.use("downloads").then(function(d){if(!d){toast("Téléchargement indisponible dans cette vue.");return;}var n="rapport-ip-box-"+RP.year+"-"+new Date().toISOString().slice(0,10)+".xlsx";
     return d.save({filename:n,data:buf}).then(function(){toast("Excel du rapport prêt : "+n);});});}).catch(function(e){try{console.error("rpxlsx",e&&e.stack||e);}catch(y){}toast("Impossible de générer l’Excel du rapport.");});}
 
 /* ---------- événements ---------- */
