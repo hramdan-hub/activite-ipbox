@@ -2119,7 +2119,6 @@ function rpBuild(o,forFile){
   h+='<div class="cover"><div class="sub">Activité IP Box</div><h1>Rapport d’activité '+Y+'</h1><div><span class="tag">'+esc(scopeName)+'</span><span class="sub">Édité le '+esc(new Date().toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"}))+' à '+esc(new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}))+'</span></div>'+
     '<ol class="toc">'+RPSEC.filter(function(x){return o[x[0]];}).map(function(x){return '<li>'+x[2]+'</li>';}).join("")+'</ol></div>';
   if(String(o.note||"").trim())h+='<h3>Commentaire</h3><div class="note">'+esc(o.note)+'</div>';
-  if(att.length)h+='<h3>Points d’attention</h3><ul class="att">'+att.map(function(a){return '<li class="'+a[0]+'">'+esc(a[1])+'</li>';}).join("")+'</ul>';
   if(o.syn){
     h+='<h2>'+rpNum(o,"syn")+'. Synthèse de l’activité</h2>'+rpComm(o,"synthese")+'<div class="kp">'+rpKpi("Missions en cours",enCours.length,"sur "+inScope.length+" au total")+rpKpi("Jours staffés",jr(dPast+dFut)+" j",jr(dPast)+" j réalisés · "+jr(dFut)+" j à venir")+
       rpKpi("CA réalisé",eur(cPast),"sur "+eur(cPast+cFut)+" prévus")+rpKpi("Objectif de CA",tgt>0&&sel==="all"?pct(cPast/tgt):"—",tgt>0&&sel==="all"?"objectif "+eur(tgt):"non applicable")+rpKpi("CF en cours",cfOpen.length,cfLate.length+" en retard")+'</div>';
