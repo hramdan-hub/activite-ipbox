@@ -1250,7 +1250,7 @@ function gantt(sel,ms,ml,cl,nAll){
   var stfd={};S.staffing.forEach(function(x){if((+x.days||0)>0)stfd[x.mission]=1;});
   ml.forEach(function(m){
     if(!shown[m.id])return;var dis=CAN?'':' disabled',id=esc(m.id),pv=ph5Of(m),mc={id:"__m",name:"Mission"};
-    h+='<tr class="grow'+(stfd[m.id]?'':' nostf')+'"'+(stfd[m.id]?'':' title="Mission non staffée : aucun jour saisi"')+'><td><div class="gh mh"><button type="button" class="gn gnl" data-a="mdays" data-id="'+id+'" title="Voir les jours passés et prévus">'+esc(m.client||m.name||lbl(m))+'</button><span class="ex">'+esc(m.exercice||"")+'</span>'+
+    h+='<tr class="grow'+(stfd[m.id]?'':' nostf')+'"'+(stfd[m.id]?'':' title="Mission non staffée : aucun jour saisi"')+'><td><div class="gh mh"><button type="button" class="gn gnl" data-a="open" data-id="'+id+'" title="Ouvrir la fiche mission">'+esc(m.client||m.name||lbl(m))+'</button><span class="ex">'+esc(m.exercice||"")+'</span>'+
       '<select class="gmsel gph5 pill '+ph5Cls(pv)+'" data-gm="p5" data-id="'+id+'" title="Phase en cours" aria-label="Phase en cours"'+dis+'>'+P5.map(function(x){return '<option'+(x===pv?' selected':'')+'>'+x+'</option>';}).join("")+'</select>'+
       '<select class="gmsel gco'+(m.consultant?'':' warn')+'" data-gm="co" data-id="'+id+'" title="Consultant en charge" aria-label="Consultant en charge"'+dis+'><option value="">Consultant ?</option>'+cl.map(function(c){return '<option value="'+esc(c.id)+'"'+(c.id===m.consultant?' selected':'')+'>'+esc(c.name)+'</option>';}).join("")+'</select></div></td>'+
       ptc(pt(function(x){return x.mission===m.id;}),"Total des jours prévus sur la mission (passés et à venir)")+pdc(pd(function(x){return x.mission===m.id;}),"Jours passés sur la mission (mois clos)")+
